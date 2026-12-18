@@ -14,7 +14,27 @@ URL = "https://greenbook.nafdac.gov.ng/"
 
 
 def _clean(s):
-    return html.unescape(re.sub(r"#+", "", s or "")).strip()
+    """Undo HTML escaping, then strip the Greenbook's '##' markers.
+    Unescape first: removing '#' first breaks entities like &#039; (it showed as "4&039;s").
+    Some fields are escaped twice (&amp;#039;), so unescape until stable."""
+    s = s or ""
+    for _ in range(3):
+        u = html.unescape(s)
+        if u == s:
+            break
+        s = u
+    s = re.sub(r"#{2,}", " ", s)
+    return " ".join(s.split())
+
+
+def _description(row):
+    """The register repeats the form on the first line ('Tablet\r\nOrange ...'): drop it."""
+    raw = row.get("product_description") or ""
+    lines = [l.strip() for l in re.split(r"[\r\n]+", raw) if l.strip()]
+    form = _clean(row.get("form_name")).lower()
+    if len(lines) > 1 and _clean(lines[0]).lower() == form:
+        lines = lines[1:]
+    return _clean(" ".join(lines))
 
 
 def to_record(row):
@@ -27,7 +47,7 @@ def to_record(row):
         "form": _clean(row.get("form_name")),
         "status": row.get("status") or "",
         "expires_at": (row.get("expiry_date") or "")[:10] or None,
-        "description": _clean(row.get("product_description")).replace("\r\n", " "),
+        "description": _description(row),
         "pack_size": _clean(row.get("pack_size")),
         "ingredients": _clean(row.get("ingredient_name")),
         "detail_url": f"{URL}products/details/{row.get('product_id')}",

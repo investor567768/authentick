@@ -1,9 +1,10 @@
-﻿# Authentick
+# Authentick
 
 **Catch fake drugs that use a copied NAFDAC number.**
 
 Authentick is a Fetch.ai agent on ASI:One. Send it the NAFDAC number and details printed on a medicine pack. It looks the number up live in NAFDAC's official Greenbook register and tells you whether the pack matches the product that number really belongs to.
 
+- **Open in ASI:One:** https://asi1.ai/ai/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms
 - **Try it in ASI:One:** `Talk to @authentick B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`
 - **Agent address:** `agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms`
 - **Agentverse:** https://agentverse.ai/agents/details/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms/profile
@@ -39,9 +40,21 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 |---|---|
 | Valid agent1q address | `agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms` (Agentverse link above) |
 | Direct ASI:One link + 1-line prompt | `@authentick` / `B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical` |
-| At least 1 real task under 20 seconds | Live NAFDAC Greenbook lookup in `greenbook.py`; measured in ASI:One: reply in under 6 s, agent latency 918 ms |
+| At least 1 real task under 20 seconds | Live NAFDAC Greenbook lookup in `greenbook.py`; measured in ASI:One: reply in under 6 s, agent latency about 1 s |
 | Telemetry via fetch_users_ping.py | `fetch_users_ping.py`, called from `agent.py` |
 | Immediate ChatAcknowledgement + 15 s guard | `agent.py` (built on the official shipmas-starter) |
+
+## Versions
+
+**v2 (18 Dec 2026), fixes found by testing v1 in ASI:One**
+- "Talk to @authentick B4-6718" was read as a pack named "Talk to" and gave a false warning. @mentions and "Talk to / hi / check" are now ignored.
+- "1 x 4&039;s" now reads "1 x 4's" (the register escapes some text twice).
+- The genuine-product description no longer starts with a stray form word.
+- Strengths are paired with their ingredients ("Paracetamol 325 mg, ...").
+- A match now says exactly which details were compared, and which were not sent, instead of "every detail matches".
+- Runs 24/7 on Railway (no longer on a laptop).
+
+**v1 (18 Dec 2026):** first working agent on ASI:One with a live NAFDAC Greenbook lookup.
 
 ## Code
 
@@ -51,7 +64,7 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 | `nafdac_task.py` | Parses the chat message and writes the reply |
 | `greenbook.py` | Read-only live lookup in NAFDAC's Greenbook |
 | `checker.py` | Compares pack details with the official record |
-| `test_nafdac.py` | Offline tests using two real Greenbook rows |
+| `test_nafdac.py` | 11 offline tests using two real Greenbook rows, including the v2 fixes |
 
 ## Run it yourself
 

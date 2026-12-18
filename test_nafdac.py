@@ -36,6 +36,37 @@ class NafdacTaskTest(unittest.TestCase):
     def test_no_number_asks_for_details(self):
         self.assertEqual(answer("is my drug fake?", ROWS)[0], "Send me the pack details")
 
+    # v2: fixes found by testing v1 in ASI:One
+    def test_talk_to_mention_with_number_only(self):
+        # v1 read "Talk to" as the product name and gave a false warning.
+        title, body, _ = answer("Talk to @authentick B4-6718", ROWS)
+        self.assertEqual(title, "Compare your pack")
+        self.assertIn("Ibucap", body)
+
+    def test_talk_to_mention_with_details(self):
+        title, body, _ = answer("Talk to @authentick B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical", ROWS)
+        self.assertEqual(title, "Matches NAFDAC's record")
+        title, _, _ = answer("@agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms B4-4561 Ibucap Cold & Flu Syrup", ROWS)
+        self.assertEqual(title, "Warning: details don't match")
+
+    def test_text_is_clean(self):
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical", ROWS)
+        self.assertIn("1 x 4's", body)
+        self.assertNotIn("&", body.replace("&amp", ""))
+        self.assertIn("looks like: Orange colored", body)
+        self.assertIn('"FLU-COF"', body)
+
+    def test_ingredients_paired_with_strengths(self):
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets", ROWS)
+        self.assertIn("Paracetamol 325 mg", body)
+        self.assertIn("Dextromethorphan 15 mg", body)
+
+    def test_reply_says_what_was_checked(self):
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical", ROWS)
+        self.assertIn("Name, company and form on your pack match", body)
+        self.assertIn("did not check the strength", body)
+        self.assertNotIn("Every detail", body)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

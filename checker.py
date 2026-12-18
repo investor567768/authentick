@@ -60,6 +60,15 @@ def _compare(pack, rec):
     return problems
 
 
+def checked_fields(pack):
+    """Which pack details were actually compared (name always; the rest only if sent)."""
+    fields = ["name"]
+    for key, label in (("manufacturer", "company"), ("strength", "strength"), ("form", "form")):
+        if pack.get(key):
+            fields.append(label)
+    return fields
+
+
 def _notes(rec, today):
     status = (rec.get("status") or "").strip()
     s = status.lower()
@@ -82,9 +91,9 @@ def check(pack, register, today=None):
         records = register
     if not records:
         return {"verdict": RED_MISSING, "problems": ["No NAFDAC record has this number."],
-                "warnings": [], "record": None}
+                "warnings": [], "record": None, "checked": []}
     # One number can cover several pack sizes: the pack passes if it matches any of them.
     results = [(rec, _compare(pack, rec)) for rec in records]
     rec, problems = min(results, key=lambda x: len(x[1]))
     return {"verdict": RED_CLONE if problems else GREEN, "problems": problems,
-            "warnings": _notes(rec, today), "record": rec}
+            "warnings": _notes(rec, today), "record": rec, "checked": checked_fields(pack)}

@@ -187,7 +187,7 @@ async def handle_user_query(
         reply_summary = str(result.get("text", "")).strip()
         _append_history(sender, clean_text, reply_summary)
         return format_structured_reply(
-            title=str(result.get("title", "NAFDAC pack check")),
+            title=str(result.get("title", "Authentick")),
             summary=reply_summary,
             actions=result.get("actions", []),
             model=str(result.get("model", cfg["model_id"] or "unconfigured")),
@@ -244,7 +244,7 @@ def create_uagent():
         )
 
     agent = Agent(
-        name=os.getenv("AGENT_NAME", "nafdac-pack-check"),
+        name=os.getenv("AGENT_NAME", "authentick"),
         seed=seed or "shipmas-dev-seed-change-me",
         port=_int_env("AGENT_PORT", 8001),
         mailbox=os.getenv("AGENT_MAILBOX", "true").lower() == "true",

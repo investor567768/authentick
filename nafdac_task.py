@@ -18,13 +18,26 @@ FORMS = ["tablet", "caplet", "capsule", "syrup", "suspension", "injection", "cre
 FILLER = re.compile(r"\b(nafdac|no|number|reg|is|this|real|fake|check|please|pls|my|the|a|an|"
                     r"by|from|made|it|for|and|of|on|pack|says)\b|[?:,.!]", re.I)
 
+# Words people add when they address the agent in ASI:One ("Talk to @authentick ...").
+# They are not part of the pack, so remove them before reading the pack details.
+MENTION = re.compile(r"@\S+")
+ADDRESS = re.compile(r"^\s*(?:(?:hi|hello|hey|please|pls|kindly|talk\s+to|ask|contact|message|"
+                     r"check|verify|authentick|nafdac[-\s]?pack[-\s]?check)\b[\s,:!.-]*)+", re.I)
+
 HELP = ("Send the NAFDAC number and the name exactly as printed on the pack. "
         "Add the strength, form and company if you can.\n\n"
         "Example: `B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`")
 
 
+def strip_address(text):
+    """Remove @mentions and leading 'Talk to / hi / check' words."""
+    text = MENTION.sub(" ", text or "")
+    return ADDRESS.sub(" ", text).strip()
+
+
 def parse(text):
     """Pull the pack details out of a free-text message."""
+    text = strip_address(text)
     m = NUMBER.search(text)
     if not m:
         return None
@@ -40,16 +53,40 @@ def parse(text):
         company = " ".join(FILLER.sub(" ", parts[1]).split()) or None
         rest = parts[0]
     name = " ".join(FILLER.sub(" ", rest).split())
+    if not re.search(r"[A-Za-z]{2,}", name):
+        name = ""
     return {"nafdac_number": number, "name": name or None,
             "strength": strength.group(0) if strength else None,
             "form": form, "manufacturer": company}
 
 
+def _split(s):
+    return [x.strip() for x in (s or "").split(";") if x.strip()]
+
+
+def active_ingredients(rec):
+    """Pair each ingredient with its strength when the register lists them one-to-one
+    ('Paracetamol 325 mg, Pseudoephedrine Hydrochloride 30 mg'). Otherwise show both as given."""
+    names, doses = _split(rec.get("ingredients")), _split(rec.get("strength"))
+    if names and len(names) == len(doses):
+        return [("Contains", ", ".join(f"{n} {d}" for n, d in zip(names, doses)))]
+    rows = []
+    if names:
+        rows.append(("Active ingredients", ", ".join(names)))
+    if doses:
+        rows.append(("Strength", ", ".join(doses)))
+    return rows
+
+
+def _join(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
 def describe(rec):
     lines = [f"**NAFDAC's record for {rec['nafdac_number']}:** {rec['product']}",
-             f"- Company: {rec['manufacturer']}",
-             f"- Strength: {rec['strength']}",
-             f"- Form: {rec['form']}"]
+             f"- Company: {rec['manufacturer']}"]
+    lines += [f"- {label}: {value}" for label, value in active_ingredients(rec)]
+    lines.append(f"- Form: {rec['form']}")
     if rec.get("description"):
         lines.append(f"- What the genuine product looks like: {rec['description']}")
     if rec.get("pack_size"):
@@ -78,8 +115,15 @@ def answer(text, rows=None):
     r = check(pack, records)
     notes = "".join(f"\n\nNote: {w}" for w in r["warnings"])
     if r["verdict"] == GREEN:
+        checked = r["checked"]
+        missing = [f for f in ("company", "strength", "form") if f not in checked]
+        matched = _join(checked).capitalize()
+        extra = (f" I did not check the {_join(missing)} because you didn't send "
+                 f"{'it' if len(missing) == 1 else 'them'}. Add {'it' if len(missing) == 1 else 'them'} for a fuller check."
+                 if missing else "")
         return ("Matches NAFDAC's record",
-                f"Every detail you sent matches the registration for **{pack['nafdac_number']}**.\n\n"
+                f"{matched} on your pack match{'es' if len(checked) == 1 else ''} NAFDAC's record for "
+                f"**{pack['nafdac_number']}**.{extra}\n\n"
                 + describe(r["record"]) + notes +
                 "\n\nThis confirms the registration, not the contents of the pack. "
                 "Check the seal, expiry date and look of the product too.",
