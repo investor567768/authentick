@@ -4,6 +4,7 @@
 
 Authentick is a Fetch.ai agent on ASI:One. Send it the NAFDAC number and details printed on a medicine pack. It looks the number up live in NAFDAC's official Greenbook register and tells you whether the pack matches the product that number really belongs to.
 
+- **Use it on the web (no sign-in):** https://worker-production-4f78a131.up.railway.app
 - **Open in ASI:One:** https://asi1.ai/ai/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms
 - **Try it in ASI:One:** `Talk to @authentick B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`
 - **Agent address:** `agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms`
@@ -46,6 +47,12 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 
 ## Versions
 
+**v3 (18 Dec 2026): a public web checker, built with Shelled AI**
+- New no-sign-in web page at https://worker-production-4f78a131.up.railway.app: 3-step form, the same five results as the agent, tick-box safety checklist, NAFDAC call/email report buttons, recent checks, and share links (copy or WhatsApp) that re-run the check.
+- Built in app.shelled.ai from our spec (code in `web/src`, Shelled's plan in `web/SHELLED_PROMPT_WIZARD.md`), served by the same Railway service as the agent.
+- New read-only JSON API `/api/check?q=...` (`web_api.py`) so the page and the agent use the same rules.
+- Answers @steven-3's review: the agent couldn't load inside the test frame; the web page can be opened by anyone.
+
 **v2 (18 Dec 2026): peer feedback from @gaurav + fixes found by testing v1 in ASI:One**
 - From @gaurav's review: the registration status (e.g. "Ongoing Renewal") now shows at the top, not under the details.
 - From @gaurav's review: if you didn't send the strength, Authentick now asks for it directly ("What strength is printed on your pack?") with an example.
@@ -67,6 +74,8 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 | `nafdac_task.py` | Parses the chat message and writes the reply |
 | `greenbook.py` | Read-only live lookup in NAFDAC's Greenbook |
 | `checker.py` | Compares pack details with the official record |
+| `web_api.py` | Public read-only check API + serves the web page |
+| `web/` | Authentick web checker built with Shelled AI (`src/`) and its production bundle (`dist/`) |
 | `test_nafdac.py` | 14 offline tests using two real Greenbook rows, including the v2 fixes |
 
 ## Run it yourself

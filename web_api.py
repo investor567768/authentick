@@ -14,12 +14,15 @@ import threading
 import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from checker import GREEN, RED_CLONE, check, norm_number
 from greenbook import search, to_record
 from nafdac_task import answer, parse
 
+WEB_DIR = Path(__file__).with_name("web") / "dist"   # the Authentick web page (built with Shelled)
+STATIC = {"/app.js": "application/javascript; charset=utf-8", "/app.css": "text/css; charset=utf-8"}
 MAX_QUERY = 300
 RATE_LIMIT = 30          # requests per minute per visitor
 _hits: dict[str, deque] = defaultdict(deque)
@@ -89,12 +92,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _file(self, name: str, ctype: str):
+        path = WEB_DIR / name
+        if not path.is_file():
+            return self._send(404, {"error": "web page not built"})
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "public, max-age=300")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_OPTIONS(self):
         self._send(204, {})
 
     def do_GET(self):
         url = urlparse(self.path)
-        if url.path in ("/", "/health"):
+        if url.path in ("/", "/index.html"):
+            return self._file("index.html", "text/html; charset=utf-8")
+        if url.path in STATIC:
+            return self._file(url.path.lstrip("/"), STATIC[url.path])
+        if url.path == "/health":
             return self._send(200, {"ok": True, "service": "Authentick API",
                                     "try": "/api/check?q=B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical"})
         if url.path != "/api/check":
