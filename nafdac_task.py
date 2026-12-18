@@ -95,50 +95,75 @@ def describe(rec):
     return "\n".join(lines)
 
 
+REPORT = "Report it to NAFDAC: call 0800-162-3322 or email sf.alert@nafdac.gov.ng."
+
+SAFETY = ("**Before you use it, check the pack itself:**\n"
+          "- [ ] Seal unbroken and packaging not tampered with\n"
+          "- [ ] Expiry date printed and not passed\n"
+          "- [ ] Looks like the genuine product described below\n"
+          "- [ ] Bought from a licensed pharmacy or patent medicine store")
+
+
+def _status(warnings):
+    """Registration status goes at the top, not under the details (feedback from @gaurav)."""
+    return "".join(f"> ⚠️ {w}\n\n" for w in warnings)
+
+
+def _ask_strength(pack, rec):
+    """Strength wasn't sent: ask for it directly instead of skipping it (feedback from @gaurav)."""
+    dose = (_split(rec.get("strength")) or ["325 mg"])[0]
+    example = f"{pack['nafdac_number']} {pack['name'] or rec['product']} {dose}"
+    return (f"\n\n**What strength is printed on your pack?** Reply with it, e.g. `{example}`, "
+            "and I'll check that too.")
+
+
 def answer(text, rows=None):
     """Return (title, body, actions). rows: test data instead of the live Greenbook."""
     pack = parse(text)
     if pack is None:
         return "Send me the pack details", HELP, []
     records = lookup(pack["nafdac_number"], rows)
+    not_found = ("Not found",
+                 f"NAFDAC has no record for **{pack['nafdac_number']}**. Check you copied it exactly. "
+                 "If it is right, do not use the product.",
+                 ["Buy from a licensed pharmacy.", REPORT])
 
     if not pack["name"]:
         # Number only: show what the register says so the user can compare.
         if not records:
-            return ("Not found", f"NAFDAC has no record for **{pack['nafdac_number']}**. "
-                    "Check you copied it exactly. If it is right, do not use the product.",
-                    ["Buy from a licensed pharmacy.", "Report it to NAFDAC: call 0800-162-3322 or email sf.alert@nafdac.gov.ng."])
-        return ("Compare your pack", describe(records[0]) +
+            return not_found
+        rec = records[0]
+        warnings = check({"nafdac_number": pack["nafdac_number"], "name": rec["product"]}, records)["warnings"]
+        return ("Compare your pack",
+                _status(warnings) + describe(rec) +
                 "\n\nIf your pack shows a different name, company or form, the number may be copied.",
                 ["Send the name on your pack too, and I will compare it for you."])
 
     r = check(pack, records)
-    notes = "".join(f"\n\nNote: {w}" for w in r["warnings"])
     if r["verdict"] == GREEN:
         checked = r["checked"]
         missing = [f for f in ("company", "strength", "form") if f not in checked]
         matched = _join(checked).capitalize()
         extra = (f" I did not check the {_join(missing)} because you didn't send "
-                 f"{'it' if len(missing) == 1 else 'them'}. Add {'it' if len(missing) == 1 else 'them'} for a fuller check."
-                 if missing else "")
+                 f"{'it' if len(missing) == 1 else 'them'}." if missing else "")
+        ask = _ask_strength(pack, r["record"]) if "strength" in missing else ""
         return ("Matches NAFDAC's record",
                 f"{matched} on your pack match{'es' if len(checked) == 1 else ''} NAFDAC's record for "
                 f"**{pack['nafdac_number']}**.{extra}\n\n"
-                + describe(r["record"]) + notes +
-                "\n\nThis confirms the registration, not the contents of the pack. "
-                "Check the seal, expiry date and look of the product too.",
-                ["Compare the pack's look with the description above."])
+                + _status(r["warnings"]) +
+                "A match confirms the registration, not the contents of the pack.\n\n"
+                + SAFETY + "\n\n" + describe(r["record"]) + ask,
+                ["Tick off each check above against the pack in your hand.",
+                 "If anything looks different, show it to a pharmacist. " + REPORT])
     if r["verdict"] == RED_CLONE:
         return ("Warning: details don't match",
                 f"**{pack['nafdac_number']}** is a real NAFDAC number, but it belongs to a different product:\n\n"
-                + "\n".join(f"- {p}" for p in r["problems"]) + "\n\n" + describe(r["record"]) + notes +
-                "\n\nCounterfeiters often copy real numbers. Do not use this product until a pharmacist checks it.",
-                ["Show the pack to a licensed pharmacist.",
-                 "Report it to NAFDAC: call 0800-162-3322 or email sf.alert@nafdac.gov.ng."])
-    return ("Not found",
-            f"NAFDAC has no record for **{pack['nafdac_number']}**. Check you copied it exactly. "
-            "If it is right, do not use the product.",
-            ["Buy from a licensed pharmacy.", "Report it to NAFDAC: call 0800-162-3322 or email sf.alert@nafdac.gov.ng."])
+                + "\n".join(f"- {p}" for p in r["problems"]) + "\n\n"
+                "**Do not use this product until a licensed pharmacist checks it.** "
+                "Counterfeiters often copy real numbers.\n\n"
+                + _status(r["warnings"]) + describe(r["record"]),
+                ["Show the pack to a licensed pharmacist.", REPORT])
+    return not_found
 
 
 def run(text, rows=None):

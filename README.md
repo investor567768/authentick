@@ -46,7 +46,10 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 
 ## Versions
 
-**v2 (18 Dec 2026), fixes found by testing v1 in ASI:One**
+**v2 (18 Dec 2026): peer feedback from @gaurav + fixes found by testing v1 in ASI:One**
+- From @gaurav's review: the registration status (e.g. "Ongoing Renewal") now shows at the top, not under the details.
+- From @gaurav's review: if you didn't send the strength, Authentick now asks for it directly ("What strength is printed on your pack?") with an example.
+- From @gaurav's review: the safety checks are now a clear checklist (seal, expiry, look, licensed seller) instead of a plain sentence.
 - "Talk to @authentick B4-6718" was read as a pack named "Talk to" and gave a false warning. @mentions and "Talk to / hi / check" are now ignored.
 - "1 x 4&039;s" now reads "1 x 4's" (the register escapes some text twice).
 - The genuine-product description no longer starts with a stray form word.
@@ -64,7 +67,7 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 | `nafdac_task.py` | Parses the chat message and writes the reply |
 | `greenbook.py` | Read-only live lookup in NAFDAC's Greenbook |
 | `checker.py` | Compares pack details with the official record |
-| `test_nafdac.py` | 11 offline tests using two real Greenbook rows, including the v2 fixes |
+| `test_nafdac.py` | 14 offline tests using two real Greenbook rows, including the v2 fixes |
 
 ## Run it yourself
 

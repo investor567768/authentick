@@ -67,6 +67,24 @@ class NafdacTaskTest(unittest.TestCase):
         self.assertIn("did not check the strength", body)
         self.assertNotIn("Every detail", body)
 
+    # v2: changes from @gaurav's review
+    def test_asks_for_missing_strength(self):
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical", ROWS)
+        self.assertIn("What strength is printed on your pack?", body)
+        self.assertIn("325 mg", body)
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets 325 mg by Vixa", ROWS)
+        self.assertNotIn("What strength is printed", body)
+
+    def test_status_shown_before_details(self):
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical", ROWS)
+        self.assertIn("Ongoing Renewal", body)
+        self.assertLess(body.index("Ongoing Renewal"), body.index("**NAFDAC's record for"))
+
+    def test_safety_checklist(self):
+        _, body, _ = answer("B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical", ROWS)
+        self.assertIn("- [ ] Seal unbroken", body)
+        self.assertIn("- [ ] Expiry date", body)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
