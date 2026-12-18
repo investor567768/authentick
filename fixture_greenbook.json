@@ -1,0 +1,5 @@
+{"note":"Two real rows from the public NAFDAC Greenbook (search 'paracetamol', 18 Dec 2026), trimmed to the fields used.",
+ "data":[
+ {"product_id":91,"product_name":"Flu-Cof Tablets##","strength":"325 mg; 30 mg; 2 mg; 15 mg","NAFDAC":"B4-4561","expiry_date":"2026-12-01","product_description":"Tablet\r\nOrange colored, caplet shape biconvex uncoated tablet embossed with &quot;FLU-COF&quot; on one sided break line on other side","pack_size":"1 x 4&#039;s (in PVC-Alu blister)","status":"Ongoing Renewal","ingredient_name":"Paracetamol; Pseudoephedrine Hydrochloride; Chlorphenamine Maleate; Dextromethorphan","form_name":"Tablet","applicant_name":"Vixa Pharmaceutical Company Limited"},
+ {"product_id":105,"product_name":"Ibucap Cold & Flu Syrup##","strength":"125 mg/5 mL; 2.5 mg/5 mL; 1 mg/5 mL","NAFDAC":"B4-6718","expiry_date":"2026-12-01","product_description":"Syrup\r\nDark brown colored syrup with flavor of strawberry and cool mint","pack_size":"1 x 100 mL (in amber PET bottle)","status":"Ongoing Renewal","ingredient_name":"Paracetamol","form_name":"Syrup","applicant_name":"Ibucap"}
+ ]}
