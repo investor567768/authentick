@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import './App.css';
-import { readPack } from './packReader.js';
+import { readPack, prepareImages, findNafdacNumber, fillFromRegister } from './packReader.js';
 
 const API_URL = 'https://worker-production-4f78a131.up.railway.app/api/check';
 const FORMAT = /^[A-Za-z0-9]{1,2}-\d{3,6}$/;
@@ -67,22 +67,31 @@ async function scanPack(file, onProgress) {
     logger: (m) => { if (m.status === 'recognizing text') onProgress(Math.round(m.progress * 100)); },
   });
   try {
+    // Normal read first, plus a small pass for big logo lettering.
     const image = await shrinkImage(file);
     const { data } = await worker.recognize(image, {}, { blocks: true });
     const lines = [];
     for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) lines.push({ text: l.text, height: l.bbox.y1 - l.bbox.y0, confidence: l.confidence });
-    // Second, smaller pass: big logo lettering (white on red, like "Avrocid") reads better small.
     const small = await worker.recognize(await shrinkImage(file, 800));
     const found = readPack({ text: data.text, lines });
-    return { ...found, text: `${data.text || ''}\n${small.data.text || ''}` };
+    let text = `${data.text || ''}\n${small.data.text || ''}`;
+    // Shelled's prepareImages: sideways or faint photos. Only tried when no number was found, to stay fast.
+    if (!found.number) {
+      const [, rot90, rot270, contrast] = await prepareImages(file);
+      for (const canvas of [rot90, rot270, contrast]) {
+        const extra = await worker.recognize(canvas);
+        text += `\n${extra.data.text || ''}`;
+        const number = findNafdacNumber(extra.data.text);
+        if (number) { found.number = number; break; }
+      }
+    }
+    return { ...found, text };
   } finally { await worker.terminate(); }
 }
 
 // v4e: up to 3 photos per pack. Each side adds what it can; the side with "NAFDAC Reg. No." usually
 // gives the number and company, the front gives the name.
 const MAX_PHOTOS = 3;
-const lettersOnly = (value) => (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const keyWord = (value) => ((value || '').split(/[\s,()]+/).find((w) => /[A-Za-z]{4,}/.test(w)) || '').replace(/[^A-Za-z0-9-]/g, '');
 
 function mergeScans(found) {
   const pick = (key) => (found.find((f) => f.number && f[key]) || found.find((f) => f[key]) || {})[key] || '';
@@ -99,11 +108,14 @@ async function confirmFromRegister(merged) {
     const response = await fetch(`${API_URL}?q=${encodeURIComponent(merged.number)}`);
     const record = response.ok ? (await response.json()).record : null;
     if (!record) return { values: out, confirmed };
-    const packText = lettersOnly(merged.text);
-    const nameWord = keyWord(record.product);
-    if (nameWord && packText.includes(lettersOnly(nameWord))) { out.name = nameWord; confirmed.push('name'); }
-    const companyWord = keyWord(record.manufacturer);
-    if (companyWord && packText.includes(lettersOnly(companyWord))) { out.company = record.manufacturer; confirmed.push('company'); }
+    // Shelled's fillFromRegister: use NAFDAC's spelling only for fields actually printed on the pack.
+    const filled = fillFromRegister(merged, record);
+    for (const key of ['name', 'company', 'strength', 'form']) {
+      if (filled[key] && filled[key] === record[{ name: 'product', company: 'manufacturer' }[key] || key]) {
+        out[key] = key === 'form' ? filled[key].toLowerCase() : filled[key];
+        confirmed.push(key);
+      }
+    }
   } catch { /* offline or slow: keep what the photos gave */ }
   return { values: out, confirmed };
 }
@@ -187,8 +199,11 @@ function App() {
   }, []);
 
   const next = () => {
-    if (step === 1 && !FORMAT.test(values.number.trim())) {
-      setError('Enter a NAFDAC number like B4-4561 or 04-6433.'); return;
+    if (step === 1) {
+      // Accept how people type it: "B4 4561" or "B44561" becomes B4-4561 (review by @swiftbotlabs).
+      const typed = values.number.trim().toUpperCase().replace(/^([A-Z]\d|\d{2})\s?(\d{4,5})$/, '$1-$2').replace(/\s*-\s*/, '-');
+      if (typed !== values.number) update('number', typed);
+      if (!FORMAT.test(typed)) { setError('Enter a NAFDAC number like B4-4561 or 04-6433.'); return; }
     }
     setError('');
     if (step < 3) setStep(step + 1); else runCheck();
@@ -234,7 +249,7 @@ function App() {
         <button className="back-link" onClick={() => step > 1 ? setStep(step - 1) : setScreen('start')}>← Back</button>
         <div className="step-meta">STEP {step} OF 3 <span>{step === 1 ? 'The number' : step === 2 ? 'The name' : 'More details'}</span></div>
         <div className="progress"><span style={{ width: `${step * 33.33}%` }} /></div>
-        {scanned && <div className="notice scan-notice">📷 Read from your photos{confirmedFields.length ? ` (the ${confirmedFields.join(' and ')} printed on your pack match NAFDAC’s spelling)` : ''}. {values.name && !confirmedFields.includes('name') ? ' The product name is our best guess from the photo: check it carefully.' : ''} Check each box matches the pack, fix anything that's wrong, and type in anything left empty.</div>}
+        {scanned && <div className="notice scan-notice">📷 Read from your photos{confirmedFields.length ? ` (the ${confirmedFields.length > 1 ? `${confirmedFields.slice(0, -1).join(', ')} and ${confirmedFields.at(-1)}` : confirmedFields[0]} on your pack match NAFDAC’s record)` : ''}. {values.name && !confirmedFields.includes('name') ? ' The product name is our best guess from the photo: check it carefully.' : ''} Check each box matches the pack, fix anything that's wrong, and type in anything left empty.</div>}
         {step === 1 && <div className="form-card"><h1>Find the NAFDAC number</h1><p className="muted">It is usually printed on the front or back of the pack.</p><label>NAFDAC number <em>Required</em><input autoFocus maxLength={300} value={values.number} onChange={(e) => update('number', e.target.value.toUpperCase())} placeholder="e.g. B4-4561" aria-describedby="number-hint" /></label>{error && <div className="field-error" role="alert">{error}</div>}<p className="hint" id="number-hint">ⓘ Look for “NAFDAC Reg. No.” followed by letters, numbers and a dash.</p></div>}
         {step === 2 && <div className="form-card"><h1>What is the product called?</h1><p className="muted">Type the name exactly as printed on the pack.</p><label>Product name <span>Recommended</span><input autoFocus maxLength={300} value={values.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. Flu-Cof Tablets" /></label><p className="hint">You can skip this if the name is hard to read.</p></div>}
         {step === 3 && <div className="form-card"><h1>Add more pack details</h1><p className="muted">These help us spot a copied number. Every field is optional.</p><label>Company / manufacturer<input autoFocus maxLength={300} value={values.company} onChange={(e) => update('company', e.target.value)} placeholder="e.g. Vixa Pharmaceutical" /></label><label>Strength<input maxLength={300} value={values.strength} onChange={(e) => update('strength', e.target.value)} placeholder="e.g. 325 mg" /></label><label>Form<select value={values.form} onChange={(e) => update('form', e.target.value)}><option value="">Choose one</option><option value="tablet">Tablet</option><option value="syrup">Syrup</option><option value="suspension">Suspension</option><option value="capsule">Capsule</option><option value="injection">Injection</option><option value="cream">Cream</option><option value="other">Other</option></select></label></div>}

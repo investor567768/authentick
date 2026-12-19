@@ -56,6 +56,7 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 ## Versions
 
 **v4 (19 Dec 2026): scan the pack instead of typing**
+- Scanner upgraded with Shelled AI: reads sideways and faint photos, matches names despite OCR letter errors, and accepts "A4.4711" / "A44711". We tested Shelled's code on real packs and fixed 5 problems it had (see `web/SHELLED_SCANNER.md`), including batch numbers being read as NAFDAC numbers.
 - Scan up to 3 sides of a pack (front for the name, the side with "NAFDAC Reg. No." for the number and company). The page merges what each side shows, then checks NAFDAC's register: if the registered name or company is printed anywhere on the pack, it uses NAFDAC's spelling. A fake with a copied number won't have the real product's name on its pack, so this can't hide a fake. Asked for in @jikala's review; tested on a real Avrocid pack (front + back): A4-4711, Avrocid and Avro Pharma Limited filled in automatically.
 - Found with that real Avrocid pack: it says "Manufactured by SKG-Pharma Ltd. For: Avro Pharma Ltd." and NAFDAC registers the brand owner. A company difference alone (with the right product name) is now a caution, not a fake warning, and the scanner reads the company after "For:" / "Marketed by". A wrong product name still gets the red warning.
 - From @swiftbotlabs' review: numbers typed as "B4 4561" or "B44561" now work in the agent and on the web page ("500mg" or "10 tablets" are never mistaken for a number).
