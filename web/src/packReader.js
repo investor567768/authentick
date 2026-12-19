@@ -56,7 +56,10 @@ export function readPack(ocr) {
   // Name: brand names are printed big and usually in capitals. Score every word by line height,
   // OCR confidence and capitals, and skip common label words. The user confirms it on the next screen.
   let best = { word: '', score: 0 };
+  // Address lines are never the brand (found with a close Avrocid photo: "Isolo" from the address).
+  const ADDRESS = /street|estate|road|\bway\b|plot|block|lagos|nigeria|ikeja|isolo|express|industrial|house|avenue|close|care line|manufactured|^for\b/i;
   for (const l of lines) {
+    if (ADDRESS.test(l.text) || COMPANY.test(l.text)) continue;
     for (const raw of l.text.split(' ')) {
       const word = raw.replace(/^[^A-Za-z]+|[^A-Za-z0-9-]+$/g, '');
       if (!/^[A-Za-z][A-Za-z0-9-]{4,}$/.test(word) || !/[A-Za-z]{5,}/.test(word) || /\d-\d/.test(word) || STOP.has(word.toLowerCase()) || company.includes(word)) continue;
@@ -77,7 +80,8 @@ export function readPack(ocr) {
   const big = [...lines].sort((a, b) => b.height - a.height).slice(0, 4).map((l) => l.text.toLowerCase()).join(' ');
   const formWord = FORMS.find((f) => new RegExp(`\\b${f}\\b`).test(big)) || '';
   const form = formWord.replace(/s$/, '').replace('caplet', 'tablet');
-  const strengthMatch = text.match(STRENGTH);
+  // Strength only from the big front-panel text: back panels list every ingredient's amount ("100mg").
+  const strengthMatch = big.match(STRENGTH);
 
   return { number, name, company, form, strength: strengthMatch ? strengthMatch[0].replace(/\s+/g, ' ') : '' };
 }

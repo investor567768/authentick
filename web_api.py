@@ -94,14 +94,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _file(self, name: str, ctype: str, max_age: int = 300):
+    def _file(self, name: str, ctype: str, max_age: int = 0):
         path = (WEB_DIR / name).resolve()
         if WEB_DIR.resolve() not in path.parents or not path.is_file():
             return self._send(404, {"error": "web page not built"})
         data = path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", f"public, max-age={max_age}")
+        self.send_header("Cache-Control", f"public, max-age={max_age}" if max_age else "no-cache")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
