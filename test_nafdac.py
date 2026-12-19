@@ -107,6 +107,10 @@ class NafdacTaskTest(unittest.TestCase):
     def test_doses_are_not_numbers(self):
         self.assertIsNone(parse("Panadol 500mg 10 tablets"))
 
+    def test_register_text_has_no_stray_underscores(self):
+        from greenbook import _clean
+        self.assertEqual(_clean("Avrocid Suspension_"), "Avrocid Suspension")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

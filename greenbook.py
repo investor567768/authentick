@@ -24,7 +24,8 @@ def _clean(s):
             break
         s = u
     s = re.sub(r"#{2,}", " ", s)
-    return " ".join(s.split())
+    # Some register names end in stray underscores ("Avrocid Suspension_", seen on a real scan).
+    return " ".join(s.split()).strip(" _")
 
 
 def _description(row):

@@ -16,7 +16,7 @@ Real-pack tests found 3 bugs in `web/src/packReader.js`: the product name was mi
 2. **A barcode printed above the label won** on the Caliscon pack ("00042550" beat "A4-0499"). Fix: a number after the label scores higher than one before it.
 3. **Misread prefixes accepted** on a sideways photo ("AD-4711"). Fix: prefixes must be letter+digit or two digits, so the next rotation is tried.
 4. **Name and company didn't fill on the real Avrocid pack**: "Avrocid Suspension" is split across lines and the pack says "Ltd" where NAFDAC says "Limited". Fix: also match the first distinctive word.
-5. **Every photo read 4 times** (too slow on a phone). Fix: rotations and contrast are only tried when the normal read finds no number.
+5. **Every photo read 4 times** (too slow on a phone). Fix: the sideways and contrast passes only run when no photo has given a number, and one reader is shared by all photos (about 2.3 s per photo on a laptop, down from up to 5 passes per photo).
 6. Shelled's own run said "Verification is blocked" (it could not test in its preview). All testing was done by us in a phone-sized headless browser.
 
 ## Results after the fixes

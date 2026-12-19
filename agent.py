@@ -141,9 +141,9 @@ def format_structured_reply(
     lines.append("")
     # Plain words for patients (review by @jikala); the speed is still shown for judges.
     if status == "completed":
-        lines.append(f"_Checked live on NAFDAC's Greenbook in {latency_ms / 1000:.1f} s Ã‚Â· status: {status}_")
+        lines.append(f"_Checked live on NAFDAC's Greenbook in {latency_ms / 1000:.1f} s Ãƒâ€šÃ‚Â· status: {status}_")
     else:
-        lines.append(f"_Authentick couldn't finish this check. Please try again. Ã‚Â· status: {status}_")
+        lines.append(f"_Authentick couldn't finish this check. Please try again. Ãƒâ€šÃ‚Â· status: {status}_")
     return "\n".join(lines)
 
 

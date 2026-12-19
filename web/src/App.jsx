@@ -60,13 +60,37 @@ async function shrinkImage(file, max = 1600) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// One reader for every photo: starting it once saves about a second per photo.
+let workerPromise = null;
+let progressHandler = () => {};
+async function getWorker() {
+  if (!workerPromise) {
+    workerPromise = loadTesseract().then((Tesseract) => Tesseract.createWorker('eng', 1, {
+      workerPath: `${OCR_BASE}/worker.min.js`, corePath: `${OCR_BASE}/`, langPath: `${OCR_BASE}/lang`, gzip: true,
+      logger: (m) => { if (m.status === 'recognizing text') progressHandler(Math.round(m.progress * 100)); },
+    })).catch((err) => { workerPromise = null; throw err; });
+  }
+  return workerPromise;
+}
+
+// Extra passes for sideways or faint photos. Only run when no photo has given a number yet.
+async function hardRead(file) {
+  const worker = await getWorker();
+  const [, rot90, rot270, contrast] = await prepareImages(file);
+  let text = '';
+  for (const canvas of [rot90, rot270, contrast]) {
+    const extra = await worker.recognize(canvas);
+    text += `\n${extra.data.text || ''}`;
+    const number = findNafdacNumber(extra.data.text);
+    if (number) return { number, text };
+  }
+  return { number: '', text };
+}
+
 async function scanPack(file, onProgress) {
-  const Tesseract = await loadTesseract();
-  const worker = await Tesseract.createWorker('eng', 1, {
-    workerPath: `${OCR_BASE}/worker.min.js`, corePath: `${OCR_BASE}/`, langPath: `${OCR_BASE}/lang`, gzip: true,
-    logger: (m) => { if (m.status === 'recognizing text') onProgress(Math.round(m.progress * 100)); },
-  });
-  try {
+  progressHandler = onProgress;
+  const worker = await getWorker();
+  {
     // Normal read first, plus a small pass for big logo lettering.
     const image = await shrinkImage(file);
     const { data } = await worker.recognize(image, {}, { blocks: true });
@@ -75,18 +99,8 @@ async function scanPack(file, onProgress) {
     const small = await worker.recognize(await shrinkImage(file, 800));
     const found = readPack({ text: data.text, lines });
     let text = `${data.text || ''}\n${small.data.text || ''}`;
-    // Shelled's prepareImages: sideways or faint photos. Only tried when no number was found, to stay fast.
-    if (!found.number) {
-      const [, rot90, rot270, contrast] = await prepareImages(file);
-      for (const canvas of [rot90, rot270, contrast]) {
-        const extra = await worker.recognize(canvas);
-        text += `\n${extra.data.text || ''}`;
-        const number = findNafdacNumber(extra.data.text);
-        if (number) { found.number = number; break; }
-      }
-    }
     return { ...found, text };
-  } finally { await worker.terminate(); }
+  }
 }
 
 // v4e: up to 3 photos per pack. Each side adds what it can; the side with "NAFDAC Reg. No." usually
@@ -155,7 +169,7 @@ function App() {
     setScan({ status: 'reading', progress: 0, message: '', preview: '' });
     try {
       const found = await scanPack(file, (progress) => setScan((s) => ({ ...s, progress })));
-      setPhotos((current) => [...current, { url, found }]);
+      setPhotos((current) => [...current, { url, found, file }]);
       setScan({ status: 'idle', progress: 0, message: '', preview: '' });
     } catch (err) {
       URL.revokeObjectURL(url);
@@ -165,12 +179,23 @@ function App() {
   const removePhoto = (index) => setPhotos((current) => { URL.revokeObjectURL(current[index].url); return current.filter((_, i) => i !== index); });
   const merged = useMemo(() => mergeScans(photos.map((p) => p.found)), [photos]);
   const useScan = async () => {
-    if (!merged.number) {
+    let scanMerged = merged;
+    if (!scanMerged.number) {
+      // No number yet: try the photos again sideways and with more contrast (Shelled's prepareImages).
+      setScan({ status: 'confirming', progress: 0, message: 'retry', preview: '' });
+      for (const p of photos) {
+        try {
+          const extra = await hardRead(p.file);
+          if (extra.number) { scanMerged = { ...scanMerged, number: extra.number, text: `${scanMerged.text}\n${extra.text}` }; break; }
+        } catch { /* keep trying the next photo */ }
+      }
+    }
+    if (!scanMerged.number) {
       setScan({ status: 'missed', progress: 0, preview: '', message: "We couldn't find a NAFDAC number yet. Add a close photo of the side that says \"NAFDAC Reg. No.\", in good light." });
       return;
     }
     setScan({ status: 'confirming', progress: 0, message: '', preview: '' });
-    const { values: filled, confirmed } = await confirmFromRegister(merged);
+    const { values: filled, confirmed } = await confirmFromRegister(scanMerged);
     setValues(filled); setConfirmedFields(confirmed);
     setScan({ status: 'idle', progress: 0, message: '', preview: '' });
     setScanned(true); setError(''); setStep(1); setScreen('form');
@@ -231,10 +256,10 @@ function App() {
         <button className="back-link" onClick={() => setScreen('start')}>← Back</button>
         <div className="form-card"><h1>Scan the pack</h1>
           <p className="muted">Snap up to 3 sides of the pack: the <strong>front</strong> (product name) and the side with <strong>NAFDAC Reg. No.</strong> Your photos stay on your phone: the text is read right here.</p>
-          {photos.length > 0 && <div className="scan-photos">{photos.map((p, i) => <div className="scan-thumb" key={p.url}><img src={p.url} alt={`Pack photo ${i + 1}`} /><button className="scan-remove" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`}>×</button><small>{[p.found.number, p.found.name, p.found.company].filter(Boolean).join(' · ') || 'Used for the name check'}</small></div>)}</div>}
+          {photos.length > 0 && <div className="scan-photos">{photos.map((p, i) => <div className="scan-thumb" key={p.url}><img src={p.url} alt={`Pack photo ${i + 1}`} /><button className="scan-remove" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`}>×</button><small>{[p.found.number, p.found.name, p.found.company].filter(Boolean).join(' · ') || 'No number on this side'}</small></div>)}</div>}
           {photos.length > 0 && <div className="scan-found"><strong>Found so far</strong><span>NAFDAC number: {merged.number || '—'}</span><span>Name: {merged.name || 'matched with NAFDAC next'}</span><span>Company: {merged.company || '—'}</span></div>}
           {scan.status === 'reading' && <div className="scan-progress"><div className="loader small" /><p>Reading photo {photos.length + 1}… {scan.progress ? `${scan.progress}%` : '(first scan downloads the reader, about 7 MB)'}</p></div>}
-          {scan.status === 'confirming' && <div className="scan-progress"><div className="loader small" /><p>Comparing your pack with NAFDAC’s register…</p></div>}
+          {scan.status === 'confirming' && <div className="scan-progress"><div className="loader small" /><p>{scan.message === 'retry' ? 'Looking for the NAFDAC number again (turning the photos)…' : 'Comparing your pack with NAFDAC’s register…'}</p></div>}
           {scan.status === 'missed' && <div className="field-error" role="alert">{scan.message}</div>}
           {photos.length < MAX_PHOTOS && <label className={`${photos.length ? 'secondary' : 'primary'} full photo-button`} aria-disabled={scan.status === 'reading' || scan.status === 'confirming'}>
             <input type="file" accept="image/*" capture="environment" onChange={onPhoto} disabled={scan.status === 'reading' || scan.status === 'confirming'} style={{ display: 'none' }} />
