@@ -16,7 +16,7 @@
 2. Send: `B4-4561 Ibucap Cold & Flu Syrup`
 3. Expect within seconds: **"Warning: details don't match"**. B4-4561 is a real NAFDAC number, but NAFDAC registers it to *Flu-Cof Tablets* by *Vixa Pharmaceutical*, not a syrup. It also says what the genuine Ibucap should carry (B4-6718). It also says what the genuine product should carry: the real Ibucap Cold & Flu Syrup is registered as B4-6718. The reply links the exact Greenbook record, says what the genuine product looks like, and gives the NAFDAC report line (0800-162-3322).
 
-Measured on 19 Dec 2026 in a clean incognito ASI:One session: **reply in 1.1 to 1.2 seconds**, ending "Checked live on NAFDAC's Greenbook in 1.1 s - status: completed".
+Measured on 19 Dec 2026 in a clean incognito ASI:One session: a match replies in about **1.1 seconds**; this mismatch takes about **2.2 seconds** because it adds one lookup for the genuine number. The reply ends "Checked live on NAFDAC's Greenbook in … s - status: completed".
 
 To see a genuine match, send: `B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`
 
@@ -26,7 +26,7 @@ Counterfeiters print a **real** NAFDAC number copied from a different, legitimat
 
 General chat cannot do this job: it has no live access to NAFDAC's register. Authentick calls that registry on every message and returns a result anyone can verify by clicking the Greenbook link. It is hired by a patient or caregiver about to take a medicine, and by a pharmacy or patent-medicine shop checking stock before selling it.
 
-**Compared honestly with general AI:** we asked ChatGPT and Gemini the same question. Both found the right records, so Authentick's edge is not access. It is a specialist that gives the same rule-based answer every time in about 1 second, with no account, photos that never leave the phone, an official link in every answer, and an endpoint other apps and agents can rely on. Full comparison in the README ("How it's different"). ChatGPT also named the real Ibucap number, so Authentick now does that too.
+**Compared honestly with general AI:** we asked ChatGPT and Gemini the same question. Both found the right records, so Authentick's edge is not access. It is a specialist that gives the same rule-based answer every time in about 1 to 2 seconds, with no account, photos that never leave the phone, an official link in every answer, and an endpoint other apps and agents can rely on. Full comparison in the README ("How it's different"). ChatGPT also named the real Ibucap number, so Authentick now does that too.
 
 ## 3. Real execution you can check (2 minutes)
 
@@ -90,9 +90,9 @@ Wording below is the organisers' own (Fetch.ai "Get your agent hired").
 |---|---|
 | "Ship an agent inside ASI:One that real people actually hire to do a job" | Section 2; direct link at the top |
 | "It has to execute real work (tools, APIs, interactive cards, or payments)" | Live NAFDAC Greenbook call in `greenbook.py`; section 3 |
-| "deliver fast, every single time" | Section 1: 1.1 to 1.2 s replies; 15 s guard in `agent.py` |
+| "deliver fast, every single time" | Section 1: about 1.1 s (match) to 2.2 s (mismatch); 15 s guard in `agent.py` |
 | "a Specialist Tool Agent calling live external APIs or registries with verifiable results" | Every reply links the exact Greenbook record |
-| "one reliable tool call in 4 to 12 seconds beats a slow chain" | One registry call per message, about 1 s |
+| "one reliable tool call in 4 to 12 seconds beats a slow chain" | One registry call per message (a second only on a name mismatch), about 1 to 2 s |
 | "Valid agent1q... address" | `agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms` |
 | "Working direct ASI:One link ... paired with a 1-line example prompt" | Top of this page |
 | "At least 1 real task ... executing end-to-end in under 20 seconds" | Section 1 |
