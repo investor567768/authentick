@@ -52,6 +52,7 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 - The text is read on the phone (tesseract.js, served from our own domain), so the photo is never uploaded and no API key or paid service is needed.
 - Every value read from the photo is shown for the user to confirm or fix before checking, and a mismatch found from a scan reminds the user to rule out a misread word first.
 - Tested on a real pack (Caliscon antacid, NAFDAC Reg. No. A4-0499, DM Pharmaceuticals): number, brand and company read correctly in about 2 seconds.
+- Found by that same real pack: A4-0499 is not in NAFDAC's online Greenbook at all (we searched the Greenbook by name too). So "not found" no longer says "do not use": it now says the Greenbook doesn't list every registered product, and points to the pack's scratch-code check or a pharmacist. Same change in the ASI:One agent and the web page.
 
 **v3 (18 Dec 2026): a public web checker, built with Shelled AI**
 - New no-sign-in web page at https://worker-production-4f78a131.up.railway.app: 3-step form, the same five results as the agent, tick-box safety checklist, NAFDAC call/email report buttons, recent checks, and share links (copy or WhatsApp) that re-run the check.

@@ -26,7 +26,10 @@ class NafdacTaskTest(unittest.TestCase):
         self.assertIn("0800-162-3322", " ".join(actions))
 
     def test_unknown_number(self):
-        self.assertEqual(answer("A9-0000 Panadol", ROWS)[0], "Not found")
+        title, body, _ = answer("A9-0000 Panadol", ROWS)
+        self.assertEqual(title, "Not in NAFDAC's online Greenbook")
+        self.assertIn("doesn't prove", body)
+        self.assertNotIn("do not use the product", body)
 
     def test_number_only_shows_record(self):
         title, body, _ = answer("B4-6718", ROWS)

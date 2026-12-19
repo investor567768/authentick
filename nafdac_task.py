@@ -123,10 +123,17 @@ def answer(text, rows=None):
     if pack is None:
         return "Send me the pack details", HELP, []
     records = lookup(pack["nafdac_number"], rows)
-    not_found = ("Not found",
-                 f"NAFDAC has no record for **{pack['nafdac_number']}**. Check you copied it exactly. "
-                 "If it is right, do not use the product.",
-                 ["Buy from a licensed pharmacy.", REPORT])
+    # The online Greenbook doesn't list every registered product (tested: a real, sealed pack of
+    # Caliscon, NAFDAC A4-0499, isn't in it), so "not found" must not be presented as "fake".
+    not_found = ("Not in NAFDAC's online Greenbook",
+                 f"**{pack['nafdac_number']}** isn't listed in NAFDAC's online Greenbook. That alone doesn't prove the "
+                 "pack is fake: the Greenbook doesn't list every registered product yet.\n\n"
+                 "First check you copied the number exactly. Then confirm another way before you use it:\n"
+                 "- **Scratch code:** if the pack has a scratch-off PIN, scratch it and text or dial it as printed beside it. "
+                 "That checks this exact pack.\n"
+                 "- **Pharmacist:** ask a licensed pharmacist to confirm the registration.",
+                 ["Use the pack's scratch-code check if it has one, or ask a licensed pharmacist.",
+                  "Still unsure? " + REPORT])
 
     if not pack["name"]:
         # Number only: show what the register says so the user can compare.
