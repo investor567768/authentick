@@ -71,8 +71,41 @@ async function scanPack(file, onProgress) {
     const { data } = await worker.recognize(image, {}, { blocks: true });
     const lines = [];
     for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) lines.push({ text: l.text, height: l.bbox.y1 - l.bbox.y0, confidence: l.confidence });
-    return readPack({ text: data.text, lines });
+    // Second, smaller pass: big logo lettering (white on red, like "Avrocid") reads better small.
+    const small = await worker.recognize(await shrinkImage(file, 800));
+    const found = readPack({ text: data.text, lines });
+    return { ...found, text: `${data.text || ''}\n${small.data.text || ''}` };
   } finally { await worker.terminate(); }
+}
+
+// v4e: up to 3 photos per pack. Each side adds what it can; the side with "NAFDAC Reg. No." usually
+// gives the number and company, the front gives the name.
+const MAX_PHOTOS = 3;
+const lettersOnly = (value) => (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const keyWord = (value) => ((value || '').split(/[\s,()]+/).find((w) => /[A-Za-z]{4,}/.test(w)) || '').replace(/[^A-Za-z0-9-]/g, '');
+
+function mergeScans(found) {
+  const pick = (key) => (found.find((f) => f.number && f[key]) || found.find((f) => f[key]) || {})[key] || '';
+  return { number: pick('number'), name: pick('name'), company: pick('company'), strength: pick('strength'), form: pick('form'),
+    text: found.map((f) => f.text).join('\n') };
+}
+
+// When NAFDAC's registered name or company is actually printed on the pack, use NAFDAC's spelling.
+// A copied number on a different product won't have the registered name on its pack, so this can't hide a fake.
+async function confirmFromRegister(merged) {
+  const out = { number: merged.number, name: merged.name, company: merged.company, strength: merged.strength, form: merged.form };
+  const confirmed = [];
+  try {
+    const response = await fetch(`${API_URL}?q=${encodeURIComponent(merged.number)}`);
+    const record = response.ok ? (await response.json()).record : null;
+    if (!record) return { values: out, confirmed };
+    const packText = lettersOnly(merged.text);
+    const nameWord = keyWord(record.product);
+    if (nameWord && packText.includes(lettersOnly(nameWord))) { out.name = nameWord; confirmed.push('name'); }
+    const companyWord = keyWord(record.manufacturer);
+    if (companyWord && packText.includes(lettersOnly(companyWord))) { out.company = record.manufacturer; confirmed.push('company'); }
+  } catch { /* offline or slow: keep what the photos gave */ }
+  return { values: out, confirmed };
 }
 
 function App() {
@@ -87,6 +120,8 @@ function App() {
   const [history, setHistory] = useState(() => readHistory());
   const [scan, setScan] = useState({ status: 'idle', progress: 0, message: '', preview: '' });
   const [scanned, setScanned] = useState(false);
+  const [photos, setPhotos] = useState([]);
+  const [confirmedFields, setConfirmedFields] = useState([]);
 
   const allChecked = CHECKS.every(([key]) => checked[key]);
   const query = useMemo(() => buildQuery({ ...values, strength: values.strength || extraStrength }), [values, extraStrength]);
@@ -99,23 +134,34 @@ function App() {
   const start = () => { setScanned(false); setScreen('form'); setStep(1); setError(''); };
   const update = (key, value) => setValues((current) => ({ ...current, [key]: value }));
 
-  const startScan = () => { setScreen('scan'); setScan({ status: 'idle', progress: 0, message: '', preview: '' }); };
+  const startScan = () => { photos.forEach((p) => URL.revokeObjectURL(p.url)); setPhotos([]); setScreen('scan'); setScan({ status: 'idle', progress: 0, message: '', preview: '' }); };
   const onPhoto = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
-    setScan({ status: 'reading', progress: 0, message: '', preview: URL.createObjectURL(file) });
+    if (!file || photos.length >= MAX_PHOTOS) return;
+    const url = URL.createObjectURL(file);
+    setScan({ status: 'reading', progress: 0, message: '', preview: '' });
     try {
       const found = await scanPack(file, (progress) => setScan((s) => ({ ...s, progress })));
-      if (!found.number) {
-        setScan((s) => ({ ...s, status: 'missed', message: "We couldn't find a NAFDAC number in this photo. Photograph the side that says \"NAFDAC Reg. No.\", close up and in good light." }));
-        return;
-      }
-      setValues({ number: found.number, name: found.name, company: found.company, strength: found.strength, form: found.form });
-      setScanned(true); setError(''); setStep(1); setScreen('form');
+      setPhotos((current) => [...current, { url, found }]);
+      setScan({ status: 'idle', progress: 0, message: '', preview: '' });
     } catch (err) {
-      setScan((s) => ({ ...s, status: 'missed', message: err.message || 'The scan failed. Try again or type the details.' }));
+      URL.revokeObjectURL(url);
+      setScan({ status: 'missed', progress: 0, message: err.message || 'The scan failed. Try again or type the details.', preview: '' });
     }
+  };
+  const removePhoto = (index) => setPhotos((current) => { URL.revokeObjectURL(current[index].url); return current.filter((_, i) => i !== index); });
+  const merged = useMemo(() => mergeScans(photos.map((p) => p.found)), [photos]);
+  const useScan = async () => {
+    if (!merged.number) {
+      setScan({ status: 'missed', progress: 0, preview: '', message: "We couldn't find a NAFDAC number yet. Add a close photo of the side that says \"NAFDAC Reg. No.\", in good light." });
+      return;
+    }
+    setScan({ status: 'confirming', progress: 0, message: '', preview: '' });
+    const { values: filled, confirmed } = await confirmFromRegister(merged);
+    setValues(filled); setConfirmedFields(confirmed);
+    setScan({ status: 'idle', progress: 0, message: '', preview: '' });
+    setScanned(true); setError(''); setStep(1); setScreen('form');
   };
 
   const runCheck = async (nextQuery = query) => {
@@ -169,14 +215,17 @@ function App() {
       {screen === 'scan' && <section className="form-section page-section">
         <button className="back-link" onClick={() => setScreen('start')}>← Back</button>
         <div className="form-card"><h1>Scan the pack</h1>
-          <p className="muted">Take a clear photo of the side that shows <strong>NAFDAC Reg. No.</strong> and the product name. Your photo stays on your phone: the text is read right here.</p>
-          {scan.preview && <img className="scan-preview" src={scan.preview} alt="Your pack photo" />}
-          {scan.status === 'reading' && <div className="scan-progress"><div className="loader small" /><p>Reading the pack… {scan.progress ? `${scan.progress}%` : '(first scan downloads the reader, about 7 MB)'}</p></div>}
+          <p className="muted">Snap up to 3 sides of the pack: the <strong>front</strong> (product name) and the side with <strong>NAFDAC Reg. No.</strong> Your photos stay on your phone: the text is read right here.</p>
+          {photos.length > 0 && <div className="scan-photos">{photos.map((p, i) => <div className="scan-thumb" key={p.url}><img src={p.url} alt={`Pack photo ${i + 1}`} /><button className="scan-remove" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`}>×</button><small>{[p.found.number, p.found.name, p.found.company].filter(Boolean).join(' · ') || 'Used for the name check'}</small></div>)}</div>}
+          {photos.length > 0 && <div className="scan-found"><strong>Found so far</strong><span>NAFDAC number: {merged.number || '—'}</span><span>Name: {merged.name || 'matched with NAFDAC next'}</span><span>Company: {merged.company || '—'}</span></div>}
+          {scan.status === 'reading' && <div className="scan-progress"><div className="loader small" /><p>Reading photo {photos.length + 1}… {scan.progress ? `${scan.progress}%` : '(first scan downloads the reader, about 7 MB)'}</p></div>}
+          {scan.status === 'confirming' && <div className="scan-progress"><div className="loader small" /><p>Comparing your pack with NAFDAC’s register…</p></div>}
           {scan.status === 'missed' && <div className="field-error" role="alert">{scan.message}</div>}
-          <label className="primary full photo-button" aria-disabled={scan.status === 'reading'}>
-            <input type="file" accept="image/*" capture="environment" onChange={onPhoto} disabled={scan.status === 'reading'} style={{ display: 'none' }} />
-            {scan.status === 'idle' ? '📷 Take or choose a photo' : '📷 Try another photo'}
-          </label>
+          {photos.length < MAX_PHOTOS && <label className={`${photos.length ? 'secondary' : 'primary'} full photo-button`} aria-disabled={scan.status === 'reading' || scan.status === 'confirming'}>
+            <input type="file" accept="image/*" capture="environment" onChange={onPhoto} disabled={scan.status === 'reading' || scan.status === 'confirming'} style={{ display: 'none' }} />
+            {photos.length === 0 ? '📷 Take or choose a photo' : `📷 Add another side (${photos.length}/${MAX_PHOTOS})`}
+          </label>}
+          {photos.length > 0 && <button className="primary full scan-use" onClick={useScan} disabled={scan.status === 'reading' || scan.status === 'confirming'}>Use these details →</button>}
           <button className="text-button" onClick={start}>Type the details instead</button>
         </div>
       </section>}
@@ -185,7 +234,7 @@ function App() {
         <button className="back-link" onClick={() => step > 1 ? setStep(step - 1) : setScreen('start')}>← Back</button>
         <div className="step-meta">STEP {step} OF 3 <span>{step === 1 ? 'The number' : step === 2 ? 'The name' : 'More details'}</span></div>
         <div className="progress"><span style={{ width: `${step * 33.33}%` }} /></div>
-        {scanned && <div className="notice scan-notice">📷 Read from your photo. Check each box matches the pack, fix anything that's wrong, and type in anything left empty (like the product name).</div>}
+        {scanned && <div className="notice scan-notice">📷 Read from your photos{confirmedFields.length ? ` (the ${confirmedFields.join(' and ')} printed on your pack match NAFDAC’s spelling)` : ''}. {values.name && !confirmedFields.includes('name') ? ' The product name is our best guess from the photo: check it carefully.' : ''} Check each box matches the pack, fix anything that's wrong, and type in anything left empty.</div>}
         {step === 1 && <div className="form-card"><h1>Find the NAFDAC number</h1><p className="muted">It is usually printed on the front or back of the pack.</p><label>NAFDAC number <em>Required</em><input autoFocus maxLength={300} value={values.number} onChange={(e) => update('number', e.target.value.toUpperCase())} placeholder="e.g. B4-4561" aria-describedby="number-hint" /></label>{error && <div className="field-error" role="alert">{error}</div>}<p className="hint" id="number-hint">ⓘ Look for “NAFDAC Reg. No.” followed by letters, numbers and a dash.</p></div>}
         {step === 2 && <div className="form-card"><h1>What is the product called?</h1><p className="muted">Type the name exactly as printed on the pack.</p><label>Product name <span>Recommended</span><input autoFocus maxLength={300} value={values.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. Flu-Cof Tablets" /></label><p className="hint">You can skip this if the name is hard to read.</p></div>}
         {step === 3 && <div className="form-card"><h1>Add more pack details</h1><p className="muted">These help us spot a copied number. Every field is optional.</p><label>Company / manufacturer<input autoFocus maxLength={300} value={values.company} onChange={(e) => update('company', e.target.value)} placeholder="e.g. Vixa Pharmaceutical" /></label><label>Strength<input maxLength={300} value={values.strength} onChange={(e) => update('strength', e.target.value)} placeholder="e.g. 325 mg" /></label><label>Form<select value={values.form} onChange={(e) => update('form', e.target.value)}><option value="">Choose one</option><option value="tablet">Tablet</option><option value="syrup">Syrup</option><option value="suspension">Suspension</option><option value="capsule">Capsule</option><option value="injection">Injection</option><option value="cream">Cream</option><option value="other">Other</option></select></label></div>}
