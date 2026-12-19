@@ -47,6 +47,12 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 
 ## Versions
 
+**v4 (19 Dec 2026): scan the pack instead of typing**
+- "📷 Scan the pack": take or choose a photo of the pack and the page reads the NAFDAC number, brand name, company and form, then pre-fills the check. Typing the number off a small, curved pack was the hardest step for real users.
+- The text is read on the phone (tesseract.js, served from our own domain), so the photo is never uploaded and no API key or paid service is needed.
+- Every value read from the photo is shown for the user to confirm or fix before checking, and a mismatch found from a scan reminds the user to rule out a misread word first.
+- Tested on a real pack (Caliscon antacid, NAFDAC Reg. No. A4-0499, DM Pharmaceuticals): number, brand and company read correctly in about 2 seconds.
+
 **v3 (18 Dec 2026): a public web checker, built with Shelled AI**
 - New no-sign-in web page at https://worker-production-4f78a131.up.railway.app: 3-step form, the same five results as the agent, tick-box safety checklist, NAFDAC call/email report buttons, recent checks, and share links (copy or WhatsApp) that re-run the check.
 - Built in app.shelled.ai from our spec (code in `web/src`, Shelled's plan in `web/SHELLED_PROMPT_WIZARD.md`), served by the same Railway service as the agent.
@@ -75,6 +81,7 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 | `greenbook.py` | Read-only live lookup in NAFDAC's Greenbook |
 | `checker.py` | Compares pack details with the official record |
 | `web_api.py` | Public read-only check API + serves the web page |
+| `web/src/packReader.js` | Finds the NAFDAC number, brand, company and form in text read from a photo |
 | `web/` | Authentick web checker built with Shelled AI (`src/`) and its production bundle (`dist/`) |
 | `test_nafdac.py` | 14 offline tests using two real Greenbook rows, including the v2 fixes |
 

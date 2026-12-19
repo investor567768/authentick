@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import './App.css';
+import { readPack } from './packReader.js';
 
 const API_URL = 'https://worker-production-4f78a131.up.railway.app/api/check';
 const FORMAT = /^[A-Za-z0-9]{1,2}-\d{3,6}$/;
@@ -33,6 +34,47 @@ function saveHistory(entry) {
   return next;
 }
 
+// ---- v4: scan the pack (text is read on the phone; the photo is never uploaded) ----
+const OCR_BASE = `${window.location.origin}/ocr`;
+
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  return new Promise((resolve, reject) => {
+    const tag = document.createElement('script');
+    tag.src = `${OCR_BASE}/tesseract.min.js`;
+    tag.onload = () => resolve(window.Tesseract);
+    tag.onerror = () => reject(new Error('Could not load the scanner. Check your connection and try again.'));
+    document.head.appendChild(tag);
+  });
+}
+
+async function shrinkImage(file, max = 1600) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function scanPack(file, onProgress) {
+  const Tesseract = await loadTesseract();
+  const worker = await Tesseract.createWorker('eng', 1, {
+    workerPath: `${OCR_BASE}/worker.min.js`, corePath: `${OCR_BASE}/`, langPath: `${OCR_BASE}/lang`, gzip: true,
+    logger: (m) => { if (m.status === 'recognizing text') onProgress(Math.round(m.progress * 100)); },
+  });
+  try {
+    const image = await shrinkImage(file);
+    const { data } = await worker.recognize(image, {}, { blocks: true });
+    const lines = [];
+    for (const b of data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) lines.push({ text: l.text, height: l.bbox.y1 - l.bbox.y0, confidence: l.confidence });
+    return readPack({ text: data.text, lines });
+  } finally { await worker.terminate(); }
+}
+
 function App() {
   const [screen, setScreen] = useState('start');
   const [step, setStep] = useState(1);
@@ -43,6 +85,8 @@ function App() {
   const [checked, setChecked] = useState({});
   const [extraStrength, setExtraStrength] = useState('');
   const [history, setHistory] = useState(() => readHistory());
+  const [scan, setScan] = useState({ status: 'idle', progress: 0, message: '', preview: '' });
+  const [scanned, setScanned] = useState(false);
 
   const allChecked = CHECKS.every(([key]) => checked[key]);
   const query = useMemo(() => buildQuery({ ...values, strength: values.strength || extraStrength }), [values, extraStrength]);
@@ -52,8 +96,27 @@ function App() {
     setResult(null); setError(''); setScreen('form'); setStep(1);
   };
 
-  const start = () => { setScreen('form'); setStep(1); setError(''); };
+  const start = () => { setScanned(false); setScreen('form'); setStep(1); setError(''); };
   const update = (key, value) => setValues((current) => ({ ...current, [key]: value }));
+
+  const startScan = () => { setScreen('scan'); setScan({ status: 'idle', progress: 0, message: '', preview: '' }); };
+  const onPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setScan({ status: 'reading', progress: 0, message: '', preview: URL.createObjectURL(file) });
+    try {
+      const found = await scanPack(file, (progress) => setScan((s) => ({ ...s, progress })));
+      if (!found.number) {
+        setScan((s) => ({ ...s, status: 'missed', message: "We couldn't find a NAFDAC number in this photo. Photograph the side that says \"NAFDAC Reg. No.\", close up and in good light." }));
+        return;
+      }
+      setValues({ number: found.number, name: found.name, company: found.company, strength: found.strength, form: found.form });
+      setScanned(true); setError(''); setStep(1); setScreen('form');
+    } catch (err) {
+      setScan((s) => ({ ...s, status: 'missed', message: err.message || 'The scan failed. Try again or type the details.' }));
+    }
+  };
 
   const runCheck = async (nextQuery = query) => {
     setScreen('checking'); setRequestError(''); setResult(null); setChecked({});
@@ -85,7 +148,7 @@ function App() {
     if (step < 3) setStep(step + 1); else runCheck();
   };
   const toggleCheck = (key) => setChecked((current) => ({ ...current, [key]: !current[key] }));
-  const reset = () => { setScreen('start'); setStep(1); setResult(null); setError(''); setRequestError(''); setChecked({}); setExtraStrength(''); setHistory(readHistory()); };
+  const reset = () => { setScanned(false); setScreen('start'); setStep(1); setResult(null); setError(''); setRequestError(''); setChecked({}); setExtraStrength(''); setHistory(readHistory()); };
   const rerunHistory = (item) => { setValues((current) => ({ ...current, number: item.number || '', name: item.name || '' })); runCheck(item.query || `${item.number} ${item.name}`.trim()); };
   const clearHistory = () => { localStorage.removeItem(HISTORY_KEY); setHistory([]); };
 
@@ -96,31 +159,48 @@ function App() {
         <div className="eyebrow">A safer way to check</div><h1>Is your medicine real?</h1>
         <p className="hero-copy">A real NAFDAC number can be copied onto a different medicine. Check the number and pack details before you use it.</p>
         <button className="primary full" onClick={start}>Check a pack <span>→</span></button>
+        <button className="secondary full scan-button" onClick={startScan}>📷 Scan the pack instead</button>
         <div className="trust-note"><span>◉</span><div><strong>Connected to NAFDAC’s register</strong><br /><small>Read-only checks. No login or personal details needed.</small></div></div>
         <div className="examples"><h2>Try an example</h2><p className="muted">Tap one to see how the check works.</p>{examples.map((item) => <button className="example" key={item.label} onClick={() => chooseExample(item)}><span><strong>{item.label}</strong><small>{item.detail}</small></span><span className="arrow">›</span></button>)}</div>
         <div className="history"><div className="section-heading"><div><h2>Recent checks</h2><p className="muted">Tap a check to run it again.</p></div>{history.length > 0 && <button className="text-button" onClick={clearHistory}>Clear history</button>}</div>{history.length === 0 ? <p className="empty-history">No checks yet.</p> : history.map((item) => <button className="history-item" key={`${item.query}-${item.time}`} onClick={() => rerunHistory(item)}><span><strong>{item.number || item.query}</strong><small>{item.name || 'Number only'} · {item.verdict.replace('_', ' ')}</small></span><time>{new Date(item.time).toLocaleDateString()}</time></button>)}</div>
         <p className="chat-link"><a href="https://asi1.ai/ai/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms" target="_blank" rel="noreferrer">Prefer chat? Ask @authentick on ASI:One</a></p>
        </section>}
 
+      {screen === 'scan' && <section className="form-section page-section">
+        <button className="back-link" onClick={() => setScreen('start')}>← Back</button>
+        <div className="form-card"><h1>Scan the pack</h1>
+          <p className="muted">Take a clear photo of the side that shows <strong>NAFDAC Reg. No.</strong> and the product name. Your photo stays on your phone: the text is read right here.</p>
+          {scan.preview && <img className="scan-preview" src={scan.preview} alt="Your pack photo" />}
+          {scan.status === 'reading' && <div className="scan-progress"><div className="loader small" /><p>Reading the pack… {scan.progress ? `${scan.progress}%` : '(first scan downloads the reader, about 7 MB)'}</p></div>}
+          {scan.status === 'missed' && <div className="field-error" role="alert">{scan.message}</div>}
+          <label className="primary full photo-button" aria-disabled={scan.status === 'reading'}>
+            <input type="file" accept="image/*" capture="environment" onChange={onPhoto} disabled={scan.status === 'reading'} style={{ display: 'none' }} />
+            {scan.status === 'idle' ? '📷 Take or choose a photo' : '📷 Try another photo'}
+          </label>
+          <button className="text-button" onClick={start}>Type the details instead</button>
+        </div>
+      </section>}
+
       {screen === 'form' && <section className="form-section page-section">
         <button className="back-link" onClick={() => step > 1 ? setStep(step - 1) : setScreen('start')}>← Back</button>
         <div className="step-meta">STEP {step} OF 3 <span>{step === 1 ? 'The number' : step === 2 ? 'The name' : 'More details'}</span></div>
         <div className="progress"><span style={{ width: `${step * 33.33}%` }} /></div>
+        {scanned && <div className="notice scan-notice">📷 Read from your photo. Check each box matches the pack and fix anything that's wrong.</div>}
         {step === 1 && <div className="form-card"><h1>Find the NAFDAC number</h1><p className="muted">It is usually printed on the front or back of the pack.</p><label>NAFDAC number <em>Required</em><input autoFocus maxLength={300} value={values.number} onChange={(e) => update('number', e.target.value.toUpperCase())} placeholder="e.g. B4-4561" aria-describedby="number-hint" /></label>{error && <div className="field-error" role="alert">{error}</div>}<p className="hint" id="number-hint">ⓘ Look for “NAFDAC Reg. No.” followed by letters, numbers and a dash.</p></div>}
         {step === 2 && <div className="form-card"><h1>What is the product called?</h1><p className="muted">Type the name exactly as printed on the pack.</p><label>Product name <span>Recommended</span><input autoFocus maxLength={300} value={values.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. Flu-Cof Tablets" /></label><p className="hint">You can skip this if the name is hard to read.</p></div>}
-        {step === 3 && <div className="form-card"><h1>Add more pack details</h1><p className="muted">These help us spot a copied number. Every field is optional.</p><label>Company / manufacturer<input autoFocus maxLength={300} value={values.company} onChange={(e) => update('company', e.target.value)} placeholder="e.g. Vixa Pharmaceutical" /></label><label>Strength<input maxLength={300} value={values.strength} onChange={(e) => update('strength', e.target.value)} placeholder="e.g. 325 mg" /></label><label>Form<select value={values.form} onChange={(e) => update('form', e.target.value)}><option value="">Choose one</option><option value="tablet">Tablet</option><option value="syrup">Syrup</option><option value="capsule">Capsule</option><option value="injection">Injection</option><option value="cream">Cream</option><option value="other">Other</option></select></label></div>}
+        {step === 3 && <div className="form-card"><h1>Add more pack details</h1><p className="muted">These help us spot a copied number. Every field is optional.</p><label>Company / manufacturer<input autoFocus maxLength={300} value={values.company} onChange={(e) => update('company', e.target.value)} placeholder="e.g. Vixa Pharmaceutical" /></label><label>Strength<input maxLength={300} value={values.strength} onChange={(e) => update('strength', e.target.value)} placeholder="e.g. 325 mg" /></label><label>Form<select value={values.form} onChange={(e) => update('form', e.target.value)}><option value="">Choose one</option><option value="tablet">Tablet</option><option value="syrup">Syrup</option><option value="suspension">Suspension</option><option value="capsule">Capsule</option><option value="injection">Injection</option><option value="cream">Cream</option><option value="other">Other</option></select></label></div>}
         <div className="form-actions"><button className="primary" onClick={next}>{step === 3 ? 'Check this pack' : 'Continue'} <span>→</span></button>{step === 3 && <button className="text-button" onClick={() => runCheck()}>Skip and check number only</button>}</div>
       </section>}
 
       {screen === 'checking' && <section className="status-section page-section"><div className="loader" /><div className="eyebrow">Please wait</div><h1>Checking NAFDAC’s official register...</h1><p className="muted">We’re comparing the number with the details you entered.</p></section>}
       {screen === 'error' && <section className="status-section page-section"><div className="error-icon">!</div><h1>We couldn’t complete the check</h1><p className="notice error-notice">{requestError}</p><button className="primary full" onClick={() => runCheck()}>Try again</button><button className="text-button" onClick={() => setScreen('form')}>Edit pack details</button></section>}
-      {screen === 'result' && result && <Result result={result} values={values} query={query} checked={checked} allChecked={allChecked} toggleCheck={toggleCheck} extraStrength={extraStrength} setExtraStrength={setExtraStrength} runCheck={runCheck} reset={reset} />}
+      {screen === 'result' && result && <Result scanned={scanned} result={result} values={values} query={query} checked={checked} allChecked={allChecked} toggleCheck={toggleCheck} extraStrength={extraStrength} setExtraStrength={setExtraStrength} runCheck={runCheck} reset={reset} />}
     </main>
     <footer><span>Authentick</span> · For safety, always ask a pharmacist if you are unsure.</footer>
   </div>;
 }
 
-function Result({ result, values, query, checked, allChecked, toggleCheck, extraStrength, setExtraStrength, runCheck, reset }) {
+function Result({ scanned, result, values, query, checked, allChecked, toggleCheck, extraStrength, setExtraStrength, runCheck, reset }) {
   const [shareStatus, setShareStatus] = useState('');
   const verdict = result.verdict || 'NEED_DETAILS';
   const tone = verdict === 'MATCH' ? 'success' : verdict === 'MISMATCH' ? 'danger' : verdict === 'NOT_FOUND' ? 'warning' : 'neutral';
@@ -133,6 +213,7 @@ function Result({ result, values, query, checked, allChecked, toggleCheck, extra
   const shareText = `Authentick result for ${query}: ${headline} ${shareUrl}`;
   const shareResult = async () => { try { await navigator.clipboard.writeText(shareUrl); setShareStatus('Link copied.'); } catch { setShareStatus('Copy unavailable — use the WhatsApp link instead.'); } };
   return <section className="result-section page-section"><button className="back-link" onClick={reset}>← Start a new check</button><div className={`result-banner ${tone}`}><div className="result-symbol">{tone === 'success' ? '✓' : tone === 'danger' ? '!' : tone === 'warning' ? '!' : 'i'}</div><div><div className="eyebrow">{verdict.replace('_', ' ')}</div><h1>{headline}</h1><p>{summary}</p></div></div>
+     {verdict === 'MISMATCH' && scanned && <div className="notice scan-notice">📷 These details were read from your photo. If a word was misread, go back, correct it and check again before you worry.</div>}
      {verdict === 'MISMATCH' && <div className="urgent"><strong>Do not use until a pharmacist checks it.</strong>{(result.problems || []).map((problem) => <div key={problem}>• {problem}</div>)}</div>}
      {verdict === 'NOT_FOUND' && <div className="notice warning-notice">Check that you copied the number exactly as it appears on the pack.</div>}
      {result.warnings?.length > 0 && <div className="warnings"><h2>Important register note</h2>{result.warnings.map((warning) => <p key={warning}>⚠ {warning}</p>)}</div>}
