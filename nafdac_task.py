@@ -27,6 +27,34 @@ MENTION = re.compile(r"@\S+")
 ADDRESS = re.compile(r"^\s*(?:(?:hi|hello|hey|please|pls|kindly|talk\s+to|ask|contact|message|"
                      r"check|verify|authentick|nafdac[-\s]?pack[-\s]?check)\b[\s,:!.-]*)+", re.I)
 
+# Clear non-drug products only. Words that can also be a medicine form (cream, gel, lotion, shampoo,
+# soap, drops) are left out on purpose, so a real medicine is never turned away. The guard also applies
+# only when the register has no record of the number, so a medicine that IS found is always checked.
+NON_DRUG = re.compile(r"\b(cosmetics?|make-?up|lipstick|lip\s?gloss|mascara|perfumes?|fragrance|"
+                      r"deodorants?|toothpaste|hair\s+(?:relaxer|dye|oil|cream|food)|skin\s+light\w*|"
+                      r"body\s+(?:cream|lotion|oil)|face\s+(?:cream|wash|mask)|moisturi[sz]er|"
+                      r"food|noodles?|biscuits?|beverages?|juice|soft\s+drink|energy\s+drink|seasoning|"
+                      r"spices?|bottled\s+water|sachet\s+water|yog(?:h)?urt|chocolate|cereal|"
+                      r"baby\s+food|infant\s+formula|cooking\s+oil|vegetable\s+oil|margarine|"
+                      r"tomato\s+(?:paste|puree)|detergent|bleach|insecticide)\b", re.I)
+
+NON_DRUG_TITLE = "Authentick checks medicines for now"
+NON_DRUG_BODY = ("Authentick checks medicines for now; cosmetics and food are next.\n\n"
+                 "NAFDAC registers those products in a separate list, so I can't tell you whether this one is "
+                 "registered. Check the NAFDAC number printed on the pack with NAFDAC directly: "
+                 "call 0800-162-3322 or email sf.alert@nafdac.gov.ng.\n\n"
+                 "Got a medicine pack? Send its NAFDAC number and name, for example "
+                 "`B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`.")
+
+
+def is_non_drug(text):
+    return bool(NON_DRUG.search(strip_address(text)))
+
+
+def non_drug_answer():
+    return (NON_DRUG_TITLE, NON_DRUG_BODY, ["Medicines only for now: send a medicine pack's number and name."])
+
+
 HELP = ("Send the NAFDAC number and the name exactly as printed on the pack. "
         "Add the strength, form and company if you can.\n\n"
         "Example: `B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`")
@@ -164,8 +192,10 @@ def answer(text, rows=None, name_rows=None):
     name_rows: rows for the "real registration" lookup; defaults to rows in tests, a live search otherwise."""
     pack = parse(text)
     if pack is None:
-        return "Send me the pack details", HELP, []
+        return non_drug_answer() if is_non_drug(text) else ("Send me the pack details", HELP, [])
     records = lookup(pack["nafdac_number"], rows)
+    if not records and is_non_drug(text):
+        return non_drug_answer()
     # The online Greenbook doesn't list every registered product (tested: a real, sealed pack of
     # Caliscon, NAFDAC A4-0499, isn't in it), so "not found" must not be presented as "fake".
     not_found = ("Not in NAFDAC's online Greenbook",

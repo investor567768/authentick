@@ -44,6 +44,15 @@ class WebApiTest(unittest.TestCase):
     def test_need_details(self):
         self.assertEqual(web_api.check_json("is this fake?")["verdict"], "NEED_DETAILS")
 
+    def test_non_drug_guard(self):
+        r = web_api.check_json("A1-1234 Glow skin lightening cream")
+        self.assertEqual(r["verdict"], "NON_DRUG")
+        self.assertIn("cosmetics and food are next", r["message"])
+        self.assertEqual(web_api.check_json("is this noodles real?")["verdict"], "NON_DRUG")
+
+    def test_found_medicine_ignores_guard_words(self):
+        self.assertEqual(web_api.check_json("B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical food")["verdict"], "MATCH")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

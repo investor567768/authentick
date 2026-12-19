@@ -127,6 +127,28 @@ class NafdacTaskTest(unittest.TestCase):
         self.assertIn("**B4-6718**,", line)
         self.assertNotIn("(Ibucap)", line)
 
+class NonDrugGuardTest(unittest.TestCase):
+    def test_cosmetic_not_in_register_gets_honest_message(self):
+        title, body, _ = answer("A1-1234 Glow skin lightening cream", ROWS)
+        self.assertEqual(title, "Authentick checks medicines for now")
+        self.assertIn("cosmetics and food are next", body)
+
+    def test_food_without_number_gets_guard_not_help(self):
+        self.assertEqual(answer("is this noodles real?", ROWS)[0], "Authentick checks medicines for now")
+
+    def test_registered_medicine_is_still_checked(self):
+        # A real number is always looked up first; the guard never hides a found medicine.
+        title, _, _ = answer("B4-4561 Flu-Cof tablet food supplement", ROWS)
+        self.assertNotEqual(title, "Authentick checks medicines for now")  # the real number was looked up and compared
+
+    def test_medicine_forms_do_not_trigger_guard(self):
+        for q in ("A9-0000 Zinc cream", "A9-0000 Calamine lotion", "A9-0000 Oral Rehydration Salt",
+                  "A9-0000 Ketoconazole shampoo"):
+            self.assertEqual(answer(q, ROWS)[0], "Not in NAFDAC's online Greenbook", q)
+
+    def test_plain_unknown_number_unchanged(self):
+        self.assertEqual(answer("A9-0000 Panadol", ROWS)[0], "Not in NAFDAC's online Greenbook")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

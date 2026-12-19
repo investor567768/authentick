@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 from checker import GREEN, RED_CLONE, check, norm_number
 from greenbook import search, to_record
-from nafdac_task import answer, parse, real_registrations
+from nafdac_task import answer, is_non_drug, parse, real_registrations
 
 WEB_DIR = Path(__file__).with_name("web") / "dist"   # the Authentick web page (built with Shelled)
 STATIC = {"/app.js": "application/javascript; charset=utf-8", "/app.css": "text/css; charset=utf-8"}
@@ -38,14 +38,16 @@ def check_json(q: str) -> dict:
     pack = parse(q)
     if pack is None:
         title, text, actions = answer(q, [])
-        return {"verdict": "NEED_DETAILS", "title": title, "message": text, "actions": actions,
+        return {"verdict": "NON_DRUG" if is_non_drug(q) else "NEED_DETAILS", "title": title, "message": text, "actions": actions,
                 "latency_ms": int((time.perf_counter() - started) * 1000)}
 
     rows = search(norm_number(pack["nafdac_number"]))          # one live Greenbook call
     records = [to_record(r) for r in rows if norm_number(r.get("NAFDAC")) == norm_number(pack["nafdac_number"])]
 
     genuine, name_rows = [], []
-    if not records:
+    if not records and is_non_drug(q):
+        verdict, result = "NON_DRUG", {"problems": [], "warnings": [], "record": None, "checked": []}
+    elif not records:
         verdict, result = "NOT_FOUND", {"problems": [], "warnings": [], "record": None, "checked": []}
     elif not pack["name"]:
         verdict = "NUMBER_ONLY"
@@ -64,7 +66,7 @@ def check_json(q: str) -> dict:
     title, text, actions = answer(q, rows, name_rows=name_rows)
 
     return {
-        "verdict": verdict,              # MATCH | MISMATCH | NOT_FOUND | NUMBER_ONLY | NEED_DETAILS
+        "verdict": verdict,              # MATCH | MISMATCH | NOT_FOUND | NUMBER_ONLY | NEED_DETAILS | NON_DRUG
         "title": title,
         "message": text,                 # same Markdown the ASI:One agent sends
         "actions": actions,
