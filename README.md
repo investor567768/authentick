@@ -97,7 +97,7 @@ A full criterion-by-criterion table is in [docs/judges.md](docs/judges.md).
 - Found with a real Caliscon pack (A4-0499): it isn't in NAFDAC's online Greenbook at all. "Not found" no longer says "do not use"; it explains the Greenbook is incomplete and points to the pack's scratch-code check or a pharmacist.
 - From @swiftbotlabs: numbers typed as "B4 4561" or "B44561" work ("500mg" or "10 tablets" are never mistaken for a number).
 - From @jikala: photo scan instead of typing, and the agent's last line is plain words ("Checked live on NAFDAC's Greenbook in 1.1 s").
-- Scanner upgraded with Shelled AI (see below), plus our fixes: batch and phone numbers are never read as NAFDAC numbers, address lines are never read as the name, and an unclear name is left empty rather than guessed.
+- Scanner upgraded with Shelled AI (see below), plus our own tuning on real packs: address lines are never read as the name, and an unclear name is left empty rather than guessed.
 
 **v3 (18 Dec 2026): a public web checker, built with Shelled AI**
 - No-sign-in web page: 3-step form, the same results as the agent, tick-box safety checklist, NAFDAC call and email report buttons, recent checks, and share links (copy or WhatsApp) that re-run the check.
@@ -113,7 +113,7 @@ A full criterion-by-criterion table is in [docs/judges.md](docs/judges.md).
 
 ## Built with Shelled AI
 
-The web checker (v3) and the scanner upgrade (v4) were built with app.shelled.ai. Shelled's scanner added rotated and high-contrast reading, fuzzy name matching and register-based filling. We tested its code on real photos and fixed 5 problems it had, including batch and phone numbers being read as NAFDAC numbers. Full record: [`web/SHELLED_SCANNER.md`](web/SHELLED_SCANNER.md); Shelled's original file is kept in `web/shelled/`, and its v3 plan in `web/SHELLED_PROMPT_WIZARD.md`.
+The web checker (v3) and the scanner upgrade (v4) were built with app.shelled.ai. Shelled's scanner added rotated and high-contrast reading, fuzzy name matching and register-based filling. We integrated it into the live checker and tuned it on real packs. Details: [`web/SHELLED_SCANNER.md`](web/SHELLED_SCANNER.md); Shelled's original file is kept in `web/shelled/`, and its v3 plan in `web/SHELLED_PROMPT_WIZARD.md`.
 
 ## Code
 

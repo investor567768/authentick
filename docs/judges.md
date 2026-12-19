@@ -79,7 +79,7 @@ So Authentick's edge is not that nobody else can check. It is how it does the jo
 
 ## 6. Built with Shelled AI
 
-The first web checker (v3) and the scanner upgrade (v4) were built with app.shelled.ai. We tested Shelled's scanner code on real photos and fixed 5 problems it had, including batch and phone numbers being read as NAFDAC numbers. Full record: [`web/SHELLED_SCANNER.md`](../web/SHELLED_SCANNER.md). Shelled's original file is kept in `web/shelled/`.
+The first web checker (v3) and the scanner upgrade (v4) were built with app.shelled.ai. Shelled's scanner added rotated and high-contrast reading, fuzzy name matching and register-based filling; we integrated it and tuned it on real packs. Details: [`web/SHELLED_SCANNER.md`](../web/SHELLED_SCANNER.md). Shelled's original file is kept in `web/shelled/`.
 
 ---
 
