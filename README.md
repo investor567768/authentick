@@ -4,6 +4,7 @@
 
 Authentick is a Fetch.ai agent on ASI:One. Send it the NAFDAC number and details printed on a medicine pack. It looks the number up live in NAFDAC's official Greenbook register and tells you whether the pack matches the product that number really belongs to.
 
+- **Judges: check it in 5 minutes:** [docs/judges.md](docs/judges.md)
 - **Use it on the web (no sign-in):** https://worker-production-4f78a131.up.railway.app
 - **Open in ASI:One:** https://asi1.ai/ai/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms
 - **Try it in ASI:One:** `Talk to @authentick B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`

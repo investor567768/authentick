@@ -162,19 +162,22 @@ function App() {
 
   const startScan = () => { photos.forEach((p) => URL.revokeObjectURL(p.url)); setPhotos([]); setScreen('scan'); setScan({ status: 'idle', progress: 0, message: '', preview: '' }); };
   const onPhoto = async (event) => {
-    const file = event.target.files?.[0];
+    // Camera gives one photo; the gallery can give several (up to the 3-photo limit).
+    const files = Array.from(event.target.files || []).slice(0, MAX_PHOTOS - photos.length);
     event.target.value = '';
-    if (!file || photos.length >= MAX_PHOTOS) return;
-    const url = URL.createObjectURL(file);
-    setScan({ status: 'reading', progress: 0, message: '', preview: '' });
-    try {
-      const found = await scanPack(file, (progress) => setScan((s) => ({ ...s, progress })));
-      setPhotos((current) => [...current, { url, found, file }]);
-      setScan({ status: 'idle', progress: 0, message: '', preview: '' });
-    } catch (err) {
-      URL.revokeObjectURL(url);
-      setScan({ status: 'missed', progress: 0, message: err.message || 'The scan failed. Try again or type the details.', preview: '' });
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      setScan({ status: 'reading', progress: 0, message: '', preview: '' });
+      try {
+        const found = await scanPack(file, (progress) => setScan((s) => ({ ...s, progress })));
+        setPhotos((current) => current.length >= MAX_PHOTOS ? current : [...current, { url, found, file }]);
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        setScan({ status: 'missed', progress: 0, message: err.message || 'The scan failed. Try again or type the details.', preview: '' });
+        return;
+      }
     }
+    setScan({ status: 'idle', progress: 0, message: '', preview: '' });
   };
   const removePhoto = (index) => setPhotos((current) => { URL.revokeObjectURL(current[index].url); return current.filter((_, i) => i !== index); });
   const merged = useMemo(() => mergeScans(photos.map((p) => p.found)), [photos]);
@@ -243,9 +246,9 @@ function App() {
     <main>
       {screen === 'start' && <section className="hero page-section">
         <div className="eyebrow">A safer way to check</div><h1>Is your medicine real?</h1>
-        <p className="hero-copy">A real NAFDAC number can be copied onto a different medicine. Check the number and pack details before you use it.</p>
-        <button className="primary full" onClick={start}>Check a pack <span>→</span></button>
-        <button className="secondary full scan-button" onClick={startScan}>📷 Scan the pack instead</button>
+        <p className="hero-copy">Fake medicines often carry a real NAFDAC number copied from another product. Scan or type your pack, and Authentick checks it against NAFDAC’s official register in seconds.</p>
+        <button className="primary full" onClick={startScan}>📷 Scan the pack <span>→</span></button>
+        <button className="secondary full scan-button" onClick={start}>Type the details instead</button>
         <div className="trust-note"><span>◉</span><div><strong>Connected to NAFDAC’s register</strong><br /><small>Read-only checks. No login or personal details needed.</small></div></div>
         <div className="examples"><h2>Try an example</h2><p className="muted">Tap one to see how the check works.</p>{examples.map((item) => <button className="example" key={item.label} onClick={() => chooseExample(item)}><span><strong>{item.label}</strong><small>{item.detail}</small></span><span className="arrow">›</span></button>)}</div>
         <div className="history"><div className="section-heading"><div><h2>Recent checks</h2><p className="muted">Tap a check to run it again.</p></div>{history.length > 0 && <button className="text-button" onClick={clearHistory}>Clear history</button>}</div>{history.length === 0 ? <p className="empty-history">No checks yet.</p> : history.map((item) => <button className="history-item" key={`${item.query}-${item.time}`} onClick={() => rerunHistory(item)}><span><strong>{item.number || item.query}</strong><small>{item.name || 'Number only'} · {item.verdict.replace('_', ' ')}</small></span><time>{new Date(item.time).toLocaleDateString()}</time></button>)}</div>
@@ -261,10 +264,16 @@ function App() {
           {scan.status === 'reading' && <div className="scan-progress"><div className="loader small" /><p>Reading photo {photos.length + 1}… {scan.progress ? `${scan.progress}%` : '(first scan downloads the reader, about 7 MB)'}</p></div>}
           {scan.status === 'confirming' && <div className="scan-progress"><div className="loader small" /><p>{scan.message === 'retry' ? 'Looking for the NAFDAC number again (turning the photos)…' : 'Comparing your pack with NAFDAC’s register…'}</p></div>}
           {scan.status === 'missed' && <div className="field-error" role="alert">{scan.message}</div>}
-          {photos.length < MAX_PHOTOS && <label className={`${photos.length ? 'secondary' : 'primary'} full photo-button`} aria-disabled={scan.status === 'reading' || scan.status === 'confirming'}>
-            <input type="file" accept="image/*" capture="environment" onChange={onPhoto} disabled={scan.status === 'reading' || scan.status === 'confirming'} style={{ display: 'none' }} />
-            {photos.length === 0 ? '📷 Take or choose a photo' : `📷 Add another side (${photos.length}/${MAX_PHOTOS})`}
-          </label>}
+          {photos.length < MAX_PHOTOS && <>
+            <label className={`${photos.length ? 'secondary' : 'primary'} full photo-button`} aria-disabled={scan.status === 'reading' || scan.status === 'confirming'}>
+              <input type="file" accept="image/*" capture="environment" onChange={onPhoto} disabled={scan.status === 'reading' || scan.status === 'confirming'} style={{ display: 'none' }} />
+              {photos.length === 0 ? '📷 Take a photo' : `📷 Take another side (${photos.length}/${MAX_PHOTOS})`}
+            </label>
+            <label className="secondary full photo-button gallery-button" aria-disabled={scan.status === 'reading' || scan.status === 'confirming'}>
+              <input type="file" accept="image/*" multiple onChange={onPhoto} disabled={scan.status === 'reading' || scan.status === 'confirming'} style={{ display: 'none' }} />
+              🖼️ Choose from gallery
+            </label>
+          </>}
           {photos.length > 0 && <button className="primary full scan-use" onClick={useScan} disabled={scan.status === 'reading' || scan.status === 'confirming'}>Use these details →</button>}
           <button className="text-button" onClick={start}>Type the details instead</button>
         </div>
@@ -285,7 +294,7 @@ function App() {
       {screen === 'error' && <section className="status-section page-section"><div className="error-icon">!</div><h1>We couldn’t complete the check</h1><p className="notice error-notice">{requestError}</p><button className="primary full" onClick={() => runCheck()}>Try again</button><button className="text-button" onClick={() => setScreen('form')}>Edit pack details</button></section>}
       {screen === 'result' && result && <Result scanned={scanned} result={result} values={values} query={query} checked={checked} allChecked={allChecked} toggleCheck={toggleCheck} extraStrength={extraStrength} setExtraStrength={setExtraStrength} runCheck={runCheck} reset={reset} />}
     </main>
-    <footer><span>Authentick</span> · For safety, always ask a pharmacist if you are unsure.</footer>
+    <footer><span>Authentick</span> · For safety, always ask a pharmacist if you are unsure. · <a href="https://github.com/investor567768/authentick" target="_blank" rel="noreferrer">Open source on GitHub</a></footer>
   </div>;
 }
 
