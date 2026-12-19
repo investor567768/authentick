@@ -7,6 +7,7 @@ Authentick is a Fetch.ai agent on ASI:One, with a free web checker that can scan
 | | |
 |---|---|
 | **Judges: check it in 5 minutes** | [docs/judges.md](docs/judges.md) |
+| **Demo video (61 s)** | https://x.com/kingChrys494/status/2134254354857140442 |
 | **Open in ASI:One** | https://asi1.ai/ai/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms |
 | **1-line example prompt** | `B4-4561 Ibucap Cold & Flu Syrup` |
 | **Web checker (no sign-in, camera scan)** | https://worker-production-4f78a131.up.railway.app |

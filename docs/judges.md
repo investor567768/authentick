@@ -6,6 +6,7 @@
 - **1-line example prompt:** `B4-4561 Ibucap Cold & Flu Syrup`
 - **Agentverse:** https://agentverse.ai/agents/details/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms/profile
 - **Web checker (no sign-in, camera scan):** https://worker-production-4f78a131.up.railway.app
+- **Demo video (61 s):** https://x.com/kingChrys494/status/2134254354857140442
 - **Code:** https://github.com/investor567768/authentick
 
 ---
