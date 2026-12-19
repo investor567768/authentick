@@ -95,5 +95,14 @@ def check(pack, register, today=None):
     # One number can cover several pack sizes: the pack passes if it matches any of them.
     results = [(rec, _compare(pack, rec)) for rec in records]
     rec, problems = min(results, key=lambda x: len(x[1]))
+    warnings = _notes(rec, today)
+    # A pack often names both the factory ("Manufactured by") and the brand owner NAFDAC registers ("For: ...").
+    # When the product name matches, a company difference alone is a caution, not a sign of a copied number.
+    company_only = [p for p in problems if p.startswith("Company:")]
+    if company_only and len(company_only) == len(problems):
+        warnings = [f"The pack names '{pack['manufacturer']}', but NAFDAC lists '{rec['manufacturer']}' as the "
+                    "registered holder. Packs often name both the maker and the brand owner: check the pack also "
+                    f"mentions {rec['manufacturer']}."] + warnings
+        problems = []
     return {"verdict": RED_CLONE if problems else GREEN, "problems": problems,
-            "warnings": _notes(rec, today), "record": rec, "checked": checked_fields(pack)}
+            "warnings": warnings, "record": rec, "checked": checked_fields(pack)}

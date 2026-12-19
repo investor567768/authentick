@@ -88,6 +88,16 @@ class NafdacTaskTest(unittest.TestCase):
         self.assertIn("- [ ] Seal unbroken", body)
         self.assertIn("- [ ] Expiry date", body)
 
+    # v4: found with a real Avrocid pack ("Manufactured by SKG-Pharma Ltd. For: Avro Pharma Ltd.")
+    def test_company_only_difference_is_a_caution_not_a_warning(self):
+        title, body, _ = answer("B4-4561 Flu-Cof Tablets by SKG-Pharma Ltd", ROWS)
+        self.assertEqual(title, "Matches NAFDAC's record")
+        self.assertIn("registered holder", body)
+
+    def test_wrong_name_still_warns_even_with_right_company(self):
+        title, _, _ = answer("B4-4561 Ibucap Cold & Flu Syrup by Vixa Pharmaceutical", ROWS)
+        self.assertEqual(title, "Warning: details don't match")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

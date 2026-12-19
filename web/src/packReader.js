@@ -11,7 +11,12 @@ const STOP = new Set(('brand antacid suspension tablets tablet capsules capsule 
   + 'nafdac composition contains each indications dosage directions warning store keep children reach daily times '
   + 'customer service line plot layout state nigeria industrial limited pharmaceuticals pharmaceutical pharma '
   + 'scratch here verify dial batch expiry manufactured made with only oral use adult adults child children '
-  + 'trisilicate magnesium sodium bicarbonate carbonate paracetamol').split(' '));
+  + 'trisilicate magnesium sodium bicarbonate carbonate paracetamol poco suspension flavour pineapple '
+  + 'protect light medicines medicine below above shake bottle well before tightly closed keep reach adults teaspoonful '
+  + 'teaspoonfuls taken between meals time period exceeding reduces protects gastric acid secretion hydroxide gel dried '
+  + 'aluminium activated simethicone number expiry hours tablet tablets each contains directed physician symptoms persist '
+  + 'consult doctor treatment valuable heartburn adsorbent indications warnings precautions side effects storage '
+  + 'manufactured marketed distributed imported product products made').split(' '));
 
 const fixDigits = (s) => s.replace(/O/g, '0').replace(/[Il]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
 
@@ -39,8 +44,14 @@ export function readPack(ocr) {
   const lines = (ocr.lines || []).map((l) => ({ text: clean(l.text || ''), height: l.height || 0, confidence: l.confidence })).filter((l) => l.text);
   const number = findNafdacNumber(text);
 
-  const companyLine = lines.find((l) => COMPANY.test(l.text) && !SKIP.test(l.text.replace(/pharmaceuticals?/i, '')));
-  const company = companyLine ? companyLine.text.replace(/\s*(plot|address).*$/i, '').slice(0, 60) : '';
+  // Prefer the brand owner NAFDAC registers ("For: Avro Pharma Ltd", "Marketed by ...") over the factory
+  // ("Manufactured by SKG-Pharma Ltd"). Found with a real Avrocid pack.
+  const companyLines = lines.filter((l) => COMPANY.test(l.text) && !SKIP.test(l.text.replace(/pharmaceuticals?|manufactured|nigeria/gi, '')));
+  const holderLine = lines.find((l, i) => /^(for|marketed by|distributed by|imported by)\b/i.test(l.text) && COMPANY.test(l.text + ' ' + (lines[i + 1]?.text || '')));
+  const companyLine = holderLine
+    ? { text: COMPANY.test(holderLine.text) ? holderLine.text : lines[lines.indexOf(holderLine) + 1].text }
+    : companyLines[0];
+  const company = companyLine ? companyLine.text.replace(/^(for|marketed by|distributed by|imported by)\s*:?\s*/i, '').replace(/\s*(plot|address).*$/i, '').replace(/^(.*?\b(?:ltd|limited|plc)\b\.?).*$/i, '$1').slice(0, 60) : '';
 
   // Name: brand names are printed big and usually in capitals. Score every word by line height,
   // OCR confidence and capitals, and skip common label words. The user confirms it on the next screen.
@@ -48,16 +59,23 @@ export function readPack(ocr) {
   for (const l of lines) {
     for (const raw of l.text.split(' ')) {
       const word = raw.replace(/^[^A-Za-z]+|[^A-Za-z0-9-]+$/g, '');
-      if (!/^[A-Za-z][A-Za-z0-9-]{3,}$/.test(word) || !/[A-Za-z]{4,}/.test(word) || /\d-\d/.test(word) || STOP.has(word.toLowerCase()) || company.includes(word)) continue;
+      if (!/^[A-Za-z][A-Za-z0-9-]{4,}$/.test(word) || !/[A-Za-z]{5,}/.test(word) || /\d-\d/.test(word) || STOP.has(word.toLowerCase()) || company.includes(word)) continue;
       const caps = word === word.toUpperCase();
+      if (!caps && !/^[A-Z][a-z]/.test(word)) continue;
       const score = l.height * (caps && word.length >= 5 ? 2 : 1) * ((l.confidence ?? 60) / 100 + 0.3);
       if (score > best.score) best = { word, score };
     }
   }
+  // Back-panel photos have no big brand line: if the winner isn't clearly bigger than normal text, leave the
+  // name empty and ask the user, rather than guess a random word (found with an Avrocid back photo: "House").
+  const heights = lines.map((l) => l.height).sort((a, b) => a - b);
+  const median = heights[Math.floor(heights.length / 2)] || 0;
+  const bestLine = lines.find((l) => l.text.includes(best.word));
+  if (!bestLine || bestLine.height < median * 1.6) best = { word: '', score: 0 };
   const name = best.word && best.word === best.word.toUpperCase() ? best.word : best.word.charAt(0).toUpperCase() + best.word.slice(1);
 
-  const lower = text.toLowerCase();
-  const formWord = FORMS.find((f) => new RegExp(`\\b${f}\\b`).test(lower)) || '';
+  const big = [...lines].sort((a, b) => b.height - a.height).slice(0, 4).map((l) => l.text.toLowerCase()).join(' ');
+  const formWord = FORMS.find((f) => new RegExp(`\\b${f}\\b`).test(big)) || '';
   const form = formWord.replace(/s$/, '').replace('caplet', 'tablet');
   const strengthMatch = text.match(STRENGTH);
 
