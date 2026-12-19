@@ -14,7 +14,7 @@
 
 1. Open the direct ASI:One link above.
 2. Send: `B4-4561 Ibucap Cold & Flu Syrup`
-3. Expect within seconds: **"Warning: details don't match"**. B4-4561 is a real NAFDAC number, but NAFDAC registers it to *Flu-Cof Tablets* by *Vixa Pharmaceutical*, not a syrup. The reply links the exact Greenbook record, says what the genuine product looks like, and gives the NAFDAC report line (0800-162-3322).
+3. Expect within seconds: **"Warning: details don't match"**. B4-4561 is a real NAFDAC number, but NAFDAC registers it to *Flu-Cof Tablets* by *Vixa Pharmaceutical*, not a syrup. It also says what the genuine Ibucap should carry (B4-6718). It also says what the genuine product should carry: the real Ibucap Cold & Flu Syrup is registered as B4-6718. The reply links the exact Greenbook record, says what the genuine product looks like, and gives the NAFDAC report line (0800-162-3322).
 
 Measured on 19 Dec 2026 in a clean incognito ASI:One session: **reply in 1.1 to 1.2 seconds**, ending "Checked live on NAFDAC's Greenbook in 1.1 s - status: completed".
 
@@ -26,13 +26,15 @@ Counterfeiters print a **real** NAFDAC number copied from a different, legitimat
 
 General chat cannot do this job: it has no live access to NAFDAC's register. Authentick calls that registry on every message and returns a result anyone can verify by clicking the Greenbook link. It is hired by a patient or caregiver about to take a medicine, and by a pharmacy or patent-medicine shop checking stock before selling it.
 
+**Compared honestly with general AI:** we asked ChatGPT and Gemini the same question. Both found the right records, so Authentick's edge is not access. It is a specialist that gives the same rule-based answer every time in about 1 second, with no account, photos that never leave the phone, an official link in every answer, and an endpoint other apps and agents can rely on. Full comparison in the README ("How it's different"). ChatGPT also named the real Ibucap number, so Authentick now does that too.
+
 ## 3. Real execution you can check (2 minutes)
 
 - **Live registry call:** `greenbook.py` queries `greenbook.nafdac.gov.ng` on each message (one HTTP call, no API key, no login).
 - **Fixed rules decide the verdict, not an LLM:** `checker.py` compares name, company, strength and form with the official record. Five outcomes: match, mismatch, not in the online Greenbook, number only, need details.
 - **Camera scan (web):** snap up to 3 sides of a pack; the text is read on the phone (photo never uploaded), then confirmed against NAFDAC's register. Tested on real packs: Avrocid (A4-4711, front + back) filled in number, name and company automatically and matched; Caliscon (A4-0499) read correctly and is honestly reported as not in the online Greenbook.
 - **Same rules everywhere:** the web page calls the same code through `/api/check`, e.g. https://worker-production-4f78a131.up.railway.app/api/check?q=B4-4561%20Ibucap%20Cold%20%26%20Flu%20Syrup
-- **Tests:** `python test_nafdac.py` (19 tests on real saved Greenbook rows), `python test_web_api.py`, and the organisers' `python test_smoke.py`.
+- **Tests:** `python test_nafdac.py` (22 tests on real saved Greenbook rows), `python test_web_api.py`, and the organisers' `python test_smoke.py`.
 
 ## 4. Feedback we acted on
 
@@ -48,7 +50,33 @@ Real packs found two more bugs, both fixed in v4: a pack that names both maker a
 
 **Honest about users:** the Merry Shipmas platform counts outside ASI:One users itself (hashed, separate from testers and reviewers). Our own test messages and the reviewers above are not users. One friend tested the web scan on their own phone with the Avrocid pack (MATCH); the web page is not counted by the platform.
 
-## 5. Built with Shelled AI
+## 5. How it's different, and its honest limits
+
+We tested this honestly on 19 Dec 2026. We asked ChatGPT and Gemini: *"Is this medicine real? The pack says 'Ibucap Cold & Flu Syrup' with NAFDAC number B4-4561."* **Both did well:** they found that B4-4561 belongs to Flu-Cof Tablets and that the real Ibucap is B4-6718, and told us not to use it. ChatGPT finding the real number was a good idea, so Authentick now does it too.
+
+So Authentick's edge is not that nobody else can check. It is how it does the job:
+
+| | NAFDAC Greenbook | ChatGPT / Gemini | Authentick |
+|---|---|---|---|
+| Says "this number belongs to a different product" | No, you compare yourself | Yes, if its web search finds the record | Yes, every time (fixed rules) |
+| Same answer every time | Yes | No, depends on the model and its search | Yes |
+| Speed | Manual search | Asked us for 3 more photos first (ChatGPT) | About 1 second in ASI:One |
+| Account needed | No | Yes | No (web), ASI:One for chat |
+| Photos | None | Uploaded to their servers | Read on the phone, never uploaded |
+| Other apps and agents can rely on it | No API | Not as a dependable service | ASI:One agent + `/api/check` |
+| Links the exact official record | Yes | Sometimes | Every answer |
+
+### Honest limits
+
+- **A perfect copy passes.** If a fake copies both the number and the exact product name, Authentick cannot tell. Only the pack's scratch-code check (where printed), a pharmacist or a lab test can.
+- **NAFDAC's online Greenbook is incomplete.** A real, sealed Caliscon pack (A4-0499) is not in it. "Not in the online Greenbook" is therefore shown as a reason to check another way, never as proof of a fake.
+- **It confirms the registration, not the contents.** It cannot see expiry, storage damage or what is inside the pack.
+- **It depends on the Greenbook being online.** If NAFDAC's site is down or slow, Authentick says it couldn't finish rather than guessing (15-second guard).
+- **The scanner can misread** small, curved, shiny or blurry print. Every value is shown for the user to confirm, and a name that can't be confirmed against NAFDAC's register is labelled as a guess.
+- **English only, text only** for now: no voice and no local languages yet.
+- **Users:** the Merry Shipmas platform counts ASI:One users; people using the web checker are not counted.
+
+## 6. Built with Shelled AI
 
 The first web checker (v3) and the scanner upgrade (v4) were built with app.shelled.ai. We tested Shelled's scanner code on real photos and fixed 5 problems it had, including batch and phone numbers being read as NAFDAC numbers. Full record: [`web/SHELLED_SCANNER.md`](../web/SHELLED_SCANNER.md). Shelled's original file is kept in `web/shelled/`.
 

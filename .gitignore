@@ -7,3 +7,5 @@ __pycache__/
 *.sqlite
 *.db
 .DS_Store
+
+push-*.ps1

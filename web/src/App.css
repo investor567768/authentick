@@ -84,3 +84,4 @@ footer a { color: #13795b; font-weight: 700; text-decoration: underline; }
 .form-card .photo-button.primary { color: #fff; }
 .form-card .photo-button.secondary { color: #13795b; background: #fff; border: 2px solid #13795b; border-radius: 13px; }
 .form-card .gallery-button { margin-top: 10px; }
+.genuine-notice { background: #fff6e5; color: #6b4a12; border-left: 4px solid #e0a43a; margin-bottom: 16px; }

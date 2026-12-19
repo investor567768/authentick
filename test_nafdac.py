@@ -111,6 +111,22 @@ class NafdacTaskTest(unittest.TestCase):
         from greenbook import _clean
         self.assertEqual(_clean("Avrocid Suspension_"), "Avrocid Suspension")
 
+    # v4: idea borrowed from a ChatGPT test, which found Ibucap's real number
+    def test_mismatch_shows_the_genuine_number(self):
+        _, body, _ = answer("B4-4561 Ibucap Cold & Flu Syrup", ROWS, name_rows=ROWS)
+        self.assertIn("What the genuine product should say", body)
+        self.assertIn("B4-6718", body)
+
+    def test_no_genuine_line_when_nothing_found(self):
+        _, body, _ = answer("B4-4561 Ibucap Cold & Flu Syrup", ROWS, name_rows=[])
+        self.assertNotIn("What the genuine product should say", body)
+
+    def test_brand_as_company_is_not_repeated(self):
+        from nafdac_task import real_line
+        line = real_line([{"nafdac_number": "B4-6718", "product": "Ibucap Cold & Flu Syrup", "manufacturer": "Ibucap"}], "B4-4561")
+        self.assertIn("**B4-6718**,", line)
+        self.assertNotIn("(Ibucap)", line)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

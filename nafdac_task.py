@@ -9,7 +9,7 @@ import re
 import time
 
 from checker import GREEN, RED_CLONE, RED_MISSING, check
-from greenbook import lookup
+from greenbook import lookup, search, to_record
 
 NUMBER = re.compile(r"\b([A-Za-z]{0,2}\d{1,2})\s*-\s*(\d{3,6})\b")
 # How people really type it (review by @swiftbotlabs): "B4 4561" or "B44561". Only a letter+digit or
@@ -120,8 +120,48 @@ def _ask_strength(pack, rec):
             "and I'll check that too.")
 
 
-def answer(text, rows=None):
-    """Return (title, body, actions). rows: test data instead of the live Greenbook."""
+LIVE = object()   # marker: do the extra lookup live even though the number's rows were passed in
+NAME_NOISE = set(FORMS) | {"tablets", "capsules", "caplets", "syrup", "suspension", "mg", "ml", "by", "the", "and", "for", "plus"}
+
+
+def _name_words(name):
+    return {w for w in re.findall(r"[a-z0-9]+", (name or "").lower().replace("&", " ")) if len(w) > 1 and w not in NAME_NOISE}
+
+
+def real_registrations(pack, name_rows=None, limit=2):
+    """On a mismatch, find what the pack's product is really registered as (idea borrowed from a ChatGPT test).
+    name_rows: test rows; None searches the live Greenbook by the pack's product name."""
+    want = _name_words(pack.get("name"))
+    if not want:
+        return []
+    if name_rows is None:
+        try:
+            name_rows = search(pack["name"], timeout=6)
+        except Exception:
+            return []          # the main answer never waits on this extra lookup
+    found = []
+    for rec in (to_record(r) for r in name_rows):
+        if rec["nafdac_number"] and rec["nafdac_number"].upper() != pack["nafdac_number"].upper() \
+                and want <= _name_words(rec["product"]) and rec not in found:
+            found.append(rec)
+    return found[:limit]
+
+
+def real_line(found, number):
+    if not found:
+        return ""
+    # Some register rows give the brand as the company ("Ibucap"); only name a real company.
+    def who(r):
+        m = (r.get("manufacturer") or "").strip()
+        return f" ({m})" if m and m.lower() not in (r.get("product") or "").lower() else ""
+    parts = [f"**{r['nafdac_number']}**{who(r)}" for r in found]
+    return (f"**What the genuine product should say:** NAFDAC registers {found[0]['product']} as "
+            + " or ".join(parts) + f", not {number}.\n\n")
+
+
+def answer(text, rows=None, name_rows=None):
+    """Return (title, body, actions). rows: test data instead of the live Greenbook.
+    name_rows: rows for the "real registration" lookup; defaults to rows in tests, a live search otherwise."""
     pack = parse(text)
     if pack is None:
         return "Send me the pack details", HELP, []
@@ -166,9 +206,16 @@ def answer(text, rows=None):
                 ["Tick off each check above against the pack in your hand.",
                  "If anything looks different, show it to a pharmacist. " + REPORT])
     if r["verdict"] == RED_CLONE:
+        name_problem = any(p.startswith("Name:") for p in r["problems"])
+        # Live search when running for real (rows is None, or the web API asks with name_rows=LIVE);
+        # offline tests pass their own rows, or get no extra lookup at all.
+        if not name_problem or (rows is not None and name_rows is None):
+            found = []
+        else:
+            found = real_registrations(pack, None if name_rows in (None, LIVE) else name_rows)
         return ("Warning: details don't match",
                 f"**{pack['nafdac_number']}** is a real NAFDAC number, but it belongs to a different product:\n\n"
-                + "\n".join(f"- {p}" for p in r["problems"]) + "\n\n"
+                + "\n".join(f"- {p}" for p in r["problems"]) + "\n\n" + real_line(found, pack['nafdac_number']) +
                 "**Do not use this product until a licensed pharmacist checks it.** "
                 "Counterfeiters often copy real numbers.\n\n"
                 + _status(r["warnings"]) + describe(r["record"]),

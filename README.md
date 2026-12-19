@@ -19,6 +19,32 @@ Who hires it: a patient or caregiver about to take a medicine, and a pharmacy or
 
 **30-second judge test:** open the ASI:One link above and send `B4-4561 Ibucap Cold & Flu Syrup`. Authentick should warn within seconds that B4-4561 is a real number registered to Flu-Cof Tablets by Vixa, not this product, and link the NAFDAC record.
 
+## How it's different from asking ChatGPT or searching the Greenbook
+
+We tested this honestly on 19 Dec 2026. We asked ChatGPT and Gemini: *"Is this medicine real? The pack says 'Ibucap Cold & Flu Syrup' with NAFDAC number B4-4561."* **Both did well:** they found that B4-4561 belongs to Flu-Cof Tablets and that the real Ibucap is B4-6718, and told us not to use it. ChatGPT finding the real number was a good idea, so Authentick now does it too.
+
+So Authentick's edge is not that nobody else can check. It is how it does the job:
+
+| | NAFDAC Greenbook | ChatGPT / Gemini | Authentick |
+|---|---|---|---|
+| Says "this number belongs to a different product" | No, you compare yourself | Yes, if its web search finds the record | Yes, every time (fixed rules) |
+| Same answer every time | Yes | No, depends on the model and its search | Yes |
+| Speed | Manual search | Asked us for 3 more photos first (ChatGPT) | About 1 second in ASI:One |
+| Account needed | No | Yes | No (web), ASI:One for chat |
+| Photos | None | Uploaded to their servers | Read on the phone, never uploaded |
+| Other apps and agents can rely on it | No API | Not as a dependable service | ASI:One agent + `/api/check` |
+| Links the exact official record | Yes | Sometimes | Every answer |
+
+## Honest limits
+
+- **A perfect copy passes.** If a fake copies both the number and the exact product name, Authentick cannot tell. Only the pack's scratch-code check (where printed), a pharmacist or a lab test can.
+- **NAFDAC's online Greenbook is incomplete.** A real, sealed Caliscon pack (A4-0499) is not in it. "Not in the online Greenbook" is therefore shown as a reason to check another way, never as proof of a fake.
+- **It confirms the registration, not the contents.** It cannot see expiry, storage damage or what is inside the pack.
+- **It depends on the Greenbook being online.** If NAFDAC's site is down or slow, Authentick says it couldn't finish rather than guessing (15-second guard).
+- **The scanner can misread** small, curved, shiny or blurry print. Every value is shown for the user to confirm, and a name that can't be confirmed against NAFDAC's register is labelled as a guess.
+- **English only, text only** for now: no voice and no local languages yet.
+- **Users:** the Merry Shipmas platform counts ASI:One users; people using the web checker are not counted.
+
 ## The problem
 
 Counterfeiters in Nigeria print a **real** NAFDAC number on fake packs, copied from a different, legitimate product. A number-only lookup says "registered", so the fake passes. NAFDAC itself warns about this: Public Alert No. 023/2026 reports counterfeit Proguanil carrying NRN 04-6433, which actually belongs to Feroglobin B12.
@@ -57,6 +83,10 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 ## Versions
 
 **v4 (19 Dec 2026): scan the pack instead of typing**
+- On a mismatch, Authentick now also says what the pack's product is really registered as ("NAFDAC registers Ibucap Cold & Flu Syrup as B4-6718, not B4-4561"), in the agent and on the web page. Idea borrowed from testing ChatGPT on the same question.
+- Choose pack photos from the phone gallery (up to 3 at once), not only the camera.
+- On a mismatch, Authentick now also says what the genuine product should carry ("NAFDAC registers Ibucap Cold & Flu Syrup as B4-6718, not B4-4561"). Idea borrowed from testing ChatGPT on the same pack. One extra live lookup, only on a name mismatch.
+- Pick pack photos from the gallery (up to 3 at once) as well as the camera.
 - Scanner upgraded with Shelled AI: reads sideways and faint photos, matches names despite OCR letter errors, and accepts "A4.4711" / "A44711". We tested Shelled's code on real packs and fixed 5 problems it had (see `web/SHELLED_SCANNER.md`), including batch numbers being read as NAFDAC numbers.
 - Scan up to 3 sides of a pack (front for the name, the side with "NAFDAC Reg. No." for the number and company). The page merges what each side shows, then checks NAFDAC's register: if the registered name or company is printed anywhere on the pack, it uses NAFDAC's spelling. A fake with a copied number won't have the real product's name on its pack, so this can't hide a fake. Asked for in @jikala's review; tested on a real Avrocid pack (front + back): A4-4711, Avrocid and Avro Pharma Limited filled in automatically.
 - Found with that real Avrocid pack: it says "Manufactured by SKG-Pharma Ltd. For: Avro Pharma Ltd." and NAFDAC registers the brand owner. A company difference alone (with the right product name) is now a caution, not a fake warning, and the scanner reads the company after "For:" / "Marketed by". A wrong product name still gets the red warning.

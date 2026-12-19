@@ -9,7 +9,8 @@ ROWS = json.load(open("fixture_greenbook.json"))["data"]
 
 
 def fake_search(term, *a, **k):
-    return [r for r in ROWS if r["NAFDAC"].replace(" ", "").upper() == term]
+    by_number = [r for r in ROWS if r["NAFDAC"].replace(" ", "").upper() == term]
+    return by_number or [r for r in ROWS if term.lower().split()[0] in r["product_name"].lower()]
 
 
 class WebApiTest(unittest.TestCase):
@@ -28,6 +29,11 @@ class WebApiTest(unittest.TestCase):
         r = web_api.check_json("B4-4561 Ibucap Cold & Flu Syrup")
         self.assertEqual(r["verdict"], "MISMATCH")
         self.assertTrue(r["problems"])
+
+    def test_clone_lists_the_genuine_number(self):
+        r = web_api.check_json("B4-4561 Ibucap Cold & Flu Syrup")
+        self.assertEqual([g["nafdac_number"] for g in r["genuine"]], ["B4-6718"])
+        self.assertIn("B4-6718", r["message"])
 
     def test_number_only(self):
         self.assertEqual(web_api.check_json("B4-6718")["verdict"], "NUMBER_ONLY")
