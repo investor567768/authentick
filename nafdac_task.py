@@ -43,8 +43,8 @@ NON_DRUG_BODY = ("Authentick checks medicines for now; cosmetics and food are ne
                  "NAFDAC registers those products in a separate list, so I can't tell you whether this one is "
                  "registered. Check the NAFDAC number printed on the pack with NAFDAC directly: "
                  "call 0800-162-3322 or email sf.alert@nafdac.gov.ng.\n\n"
-                 "Got a medicine pack? Send its NAFDAC number and name, for example "
-                 "`B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`.")
+                 "Got a medicine pack? Send its NAFDAC number and name, for example: "
+                 "B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical")
 
 
 def is_non_drug(text):
@@ -187,9 +187,39 @@ def real_line(found, number):
             + " or ".join(parts) + f", not {number}.\n\n")
 
 
+MAX_BATCH = 5
+SHORT = {"Matches NAFDAC's record": "✅ Matches", "Warning: details don't match": "⚠️ Doesn't match",
+         "Not in NAFDAC's online Greenbook": "❔ Not in online Greenbook", "Compare your pack": "ℹ️ Number registered",
+         NON_DRUG_TITLE: "Medicines only"}
+
+
+def split_packs(text):
+    """Several packs in one message (a pharmacy checking stock): one part per NAFDAC number."""
+    text = strip_address(text)
+    starts = [m.start() for m in NUMBER.finditer(text)]
+    if len(starts) < 2:
+        return []
+    return [text[a:b].strip(" ,;\n") for a, b in zip(starts, starts[1:] + [len(text)])]
+
+
+def batch_answer(parts, rows=None):
+    lines = ["| # | Pack | Result |", "|---|---|---|"]
+    for i, part in enumerate(parts[:MAX_BATCH], 1):
+        title, _, _ = answer(part, rows, name_rows=[])
+        lines.append(f"| {i} | {part.replace('|', '/')} | {SHORT.get(title, title)} |")
+    more = (f"\n\nI checked the first {MAX_BATCH}. Send the rest in another message." if len(parts) > MAX_BATCH else "")
+    return (f"Checked {min(len(parts), MAX_BATCH)} packs",
+            "\n".join(lines) + more +
+            "\n\nSend any single pack on its own to see the full details and safety checks.",
+            ["Set aside any pack marked Doesn't match and show it to a licensed pharmacist.", REPORT])
+
+
 def answer(text, rows=None, name_rows=None):
     """Return (title, body, actions). rows: test data instead of the live Greenbook.
     name_rows: rows for the "real registration" lookup; defaults to rows in tests, a live search otherwise."""
+    parts = split_packs(text)
+    if parts:
+        return batch_answer(parts, rows)
     pack = parse(text)
     if pack is None:
         return non_drug_answer() if is_non_drug(text) else ("Send me the pack details", HELP, [])

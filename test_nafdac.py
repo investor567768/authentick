@@ -127,6 +127,18 @@ class NafdacTaskTest(unittest.TestCase):
         self.assertIn("**B4-6718**,", line)
         self.assertNotIn("(Ibucap)", line)
 
+class BatchTest(unittest.TestCase):
+    def test_several_packs_in_one_message(self):
+        title, body, _ = answer("B4-4561 Flu-Cof tablet\nB4-4561 Ibucap Cold & Flu Syrup\nA9-0000 Panadol", ROWS)
+        self.assertEqual(title, "Checked 3 packs")
+        self.assertIn("Matches", body)
+        self.assertIn("Doesn't match", body)
+        self.assertIn("Not in online Greenbook", body)
+
+    def test_single_pack_unchanged(self):
+        self.assertEqual(answer("B4-4561 Flu-Cof tablet", ROWS)[0], "Matches NAFDAC's record")
+
+
 class NonDrugGuardTest(unittest.TestCase):
     def test_cosmetic_not_in_register_gets_honest_message(self):
         title, body, _ = answer("A1-1234 Glow skin lightening cream", ROWS)
