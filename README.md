@@ -33,7 +33,7 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 
 ## Why someone hires Authentick
 
-Who hires it: a **patient or caregiver** about to take a medicine, and a **pharmacy or patent-medicine shop** checking stock before selling it.
+Who hires it: a **patient or caregiver** about to take a medicine; a **pharmacy or patent-medicine shop** checking many packs at intake, where one wrong answer puts bad stock on the shelf; and **apps and other agents** (health apps, e-pharmacies, delivery platforms) that need a dependable, rule-based check they can build on rather than a chat answer that changes each time.
 
 It is a **Specialist Tool Agent**: each message triggers one live call to an external registry (NAFDAC's Greenbook) and returns a **verifiable result** that links the exact official record. Replies arrive in about **1 second** for a match and about **2 seconds** for a mismatch (which adds the genuine-number lookup), measured in ASI:One on 19 Dec 2026. The same check is available to other apps and agents through the ASI:One agent and the read-only `/api/check` API.
 
@@ -141,6 +141,12 @@ copy .env.example .env   (then set your own AGENT_SEED)
 python test_nafdac.py
 python serve.py
 ```
+
+## What's next
+
+- **Creams, cosmetics and food.** NAFDAC keeps these in a separate non-drug register; connecting it would extend the same copied-number check beyond medicines.
+- **Pharmacy intake.** Check a whole delivery in one go, with a saved record of each check.
+- **More languages and voice**, starting with Yoruba, Hausa and Igbo.
 
 ## Honest limits
 
