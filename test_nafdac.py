@@ -98,6 +98,15 @@ class NafdacTaskTest(unittest.TestCase):
         title, _, _ = answer("B4-4561 Ibucap Cold & Flu Syrup by Vixa Pharmaceutical", ROWS)
         self.assertEqual(title, "Warning: details don't match")
 
+    # v4: review by @swiftbotlabs, people type "B4 4561" or "B44561"
+    def test_number_with_space_or_no_dash(self):
+        for text in ["Flu-Cof tablets, NAFDAC no. B4 4561, made by Vixa", "B44561 Flu-Cof Tablets"]:
+            title, _, _ = answer(text, ROWS)
+            self.assertEqual(title, "Matches NAFDAC's record", text)
+
+    def test_doses_are_not_numbers(self):
+        self.assertIsNone(parse("Panadol 500mg 10 tablets"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -139,7 +139,11 @@ def format_structured_reply(
         for idx, action in enumerate(actions, start=1):
             lines.append(f"{idx}. {action}")
     lines.append("")
-    lines.append(f"`status: {status} | model: {model} | latency: {latency_ms} ms`")
+    # Plain words for patients (review by @jikala); the speed is still shown for judges.
+    if status == "completed":
+        lines.append(f"_Checked live on NAFDAC's Greenbook in {latency_ms / 1000:.1f} s Â· status: {status}_")
+    else:
+        lines.append(f"_Authentick couldn't finish this check. Please try again. Â· status: {status}_")
     return "\n".join(lines)
 
 

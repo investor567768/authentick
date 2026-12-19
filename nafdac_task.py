@@ -12,6 +12,9 @@ from checker import GREEN, RED_CLONE, RED_MISSING, check
 from greenbook import lookup
 
 NUMBER = re.compile(r"\b([A-Za-z]{0,2}\d{1,2})\s*-\s*(\d{3,6})\b")
+# How people really type it (review by @swiftbotlabs): "B4 4561" or "B44561". Only a letter+digit or
+# two-digit prefix followed by 4-5 digits, so "10 tablets" or "500mg" never look like a number.
+LOOSE_NUMBER = re.compile(r"\b([A-Za-z]\d|\d{2})\s?(\d{4,5})\b")
 STRENGTH = re.compile(r"\b\d+(?:\.\d+)?\s?(?:mg|mcg|g|ml|iu|%)(?:\s?/\s?\d*\s?ml)?\b", re.I)
 FORMS = ["tablet", "caplet", "capsule", "syrup", "suspension", "injection", "cream",
          "ointment", "drops", "powder", "solution", "gel", "suppository", "inhaler"]
@@ -38,7 +41,7 @@ def strip_address(text):
 def parse(text):
     """Pull the pack details out of a free-text message."""
     text = strip_address(text)
-    m = NUMBER.search(text)
+    m = NUMBER.search(text) or LOOSE_NUMBER.search(text)
     if not m:
         return None
     number = f"{m.group(1)}-{m.group(2)}".upper()

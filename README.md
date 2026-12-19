@@ -10,6 +10,14 @@ Authentick is a Fetch.ai agent on ASI:One. Send it the NAFDAC number and details
 - **Agent address:** `agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms`
 - **Agentverse:** https://agentverse.ai/agents/details/agent1qtaktgfwfqf6mjn7y3wn2z0jnpfsswpmvq8c5mt7x3qdf3tfr9rlu97wlms/profile
 
+## Why someone hires Authentick
+
+General chat can't do this job: it has no live access to NAFDAC's register, so it can't tell you whether the number on *your* pack belongs to *your* product. Authentick is a **Specialist Tool Agent** that calls a live external registry (NAFDAC's Greenbook) and returns a **verifiable result** with a link to the exact official record, in about 1 second of work and under 6 seconds end to end in ASI:One.
+
+Who hires it: a patient or caregiver about to take a medicine, and a pharmacy or patent-medicine shop checking stock before selling it.
+
+**30-second judge test:** open the ASI:One link above and send `B4-4561 Ibucap Cold & Flu Syrup`. Authentick should warn within seconds that B4-4561 is a real number registered to Flu-Cof Tablets by Vixa, not this product, and link the NAFDAC record.
+
 ## The problem
 
 Counterfeiters in Nigeria print a **real** NAFDAC number on fake packs, copied from a different, legitimate product. A number-only lookup says "registered", so the fake passes. NAFDAC itself warns about this: Public Alert No. 023/2026 reports counterfeit Proguanil carrying NRN 04-6433, which actually belongs to Feroglobin B12.
@@ -48,6 +56,11 @@ Authentick only reports what NAFDAC's register says. It does not give medical ad
 ## Versions
 
 **v4 (19 Dec 2026): scan the pack instead of typing**
+- Scan up to 3 sides of a pack (front for the name, the side with "NAFDAC Reg. No." for the number and company). The page merges what each side shows, then checks NAFDAC's register: if the registered name or company is printed anywhere on the pack, it uses NAFDAC's spelling. A fake with a copied number won't have the real product's name on its pack, so this can't hide a fake. Asked for in @jikala's review; tested on a real Avrocid pack (front + back): A4-4711, Avrocid and Avro Pharma Limited filled in automatically.
+- Found with that real Avrocid pack: it says "Manufactured by SKG-Pharma Ltd. For: Avro Pharma Ltd." and NAFDAC registers the brand owner. A company difference alone (with the right product name) is now a caution, not a fake warning, and the scanner reads the company after "For:" / "Marketed by". A wrong product name still gets the red warning.
+- From @swiftbotlabs' review: numbers typed as "B4 4561" or "B44561" now work in the agent and on the web page ("500mg" or "10 tablets" are never mistaken for a number).
+- From @jikala's review: the agent's last line is now plain words ("Checked live on NAFDAC's Greenbook in 0.9 s") instead of a technical status line.
+- The scanner no longer takes the product name from address lines or the strength from the ingredients list, and leaves a field empty rather than guess.
 - "📷 Scan the pack": take or choose a photo of the pack and the page reads the NAFDAC number, brand name, company and form, then pre-fills the check. Typing the number off a small, curved pack was the hardest step for real users.
 - The text is read on the phone (tesseract.js, served from our own domain), so the photo is never uploaded and no API key or paid service is needed.
 - Every value read from the photo is shown for the user to confirm or fix before checking, and a mismatch found from a scan reminds the user to rule out a misread word first.
