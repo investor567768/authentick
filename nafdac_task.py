@@ -33,7 +33,7 @@ ADDRESS = re.compile(r"^\s*(?:(?:hi|hello|hey|please|pls|kindly|talk\s+to|ask|co
 NON_DRUG = re.compile(r"\b(cosmetics?|make-?up|lipstick|lip\s?gloss|mascara|perfumes?|fragrance|"
                       r"deodorants?|toothpaste|hair\s+(?:relaxer|dye|oil|cream|food)|skin\s+light\w*|"
                       r"body\s+(?:cream|lotion|oil)|face\s+(?:cream|wash|mask)|moisturi[sz]er|"
-                      r"food|noodles?|biscuits?|beverages?|juice|soft\s+drink|energy\s+drink|seasoning|"
+                      r"food(?!\s+supplements?)|noodles?|biscuits?|beverages?|juice|soft\s+drink|energy\s+drink|seasoning|"
                       r"spices?|bottled\s+water|sachet\s+water|yog(?:h)?urt|chocolate|cereal|"
                       r"baby\s+food|infant\s+formula|cooking\s+oil|vegetable\s+oil|margarine|"
                       r"tomato\s+(?:paste|puree)|detergent|bleach|insecticide)\b", re.I)
@@ -57,7 +57,7 @@ def non_drug_answer():
 
 HELP = ("Send the NAFDAC number and the name exactly as printed on the pack. "
         "Add the strength, form and company if you can.\n\n"
-        "Example: `B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`")
+        "Example: \"B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical\"")
 
 
 def strip_address(text):
@@ -144,7 +144,7 @@ def _ask_strength(pack, rec):
     """Strength wasn't sent: ask for it directly instead of skipping it (feedback from @gaurav)."""
     dose = (_split(rec.get("strength")) or ["325 mg"])[0]
     example = f"{pack['nafdac_number']} {pack['name'] or rec['product']} {dose}"
-    return (f"\n\n**What strength is printed on your pack?** Reply with it, e.g. `{example}`, "
+    return (f"\n\n**What strength is printed on your pack?** Reply with it, e.g. \"{example}\", "
             "and I'll check that too.")
 
 

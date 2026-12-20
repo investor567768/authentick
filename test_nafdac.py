@@ -175,6 +175,10 @@ class NonDrugGuardTest(unittest.TestCase):
                   "A9-0000 Ketoconazole shampoo"):
             self.assertEqual(answer(q, ROWS)[0], "Not in NAFDAC's online Greenbook", q)
 
+    def test_food_supplement_is_treated_as_medicine(self):
+        # Many supplements are registered by NAFDAC alongside medicines: never turn them away.
+        self.assertEqual(answer("A4-4652 multivitamin food supplement", ROWS)[0], "Not in NAFDAC's online Greenbook")
+
     def test_plain_unknown_number_unchanged(self):
         self.assertEqual(answer("A9-0000 Panadol", ROWS)[0], "Not in NAFDAC's online Greenbook")
 
