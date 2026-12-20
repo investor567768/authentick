@@ -15,27 +15,29 @@
 
 1. Open the direct ASI:One link above.
 2. Send: `B4-4561 Ibucap Cold & Flu Syrup`
-3. Expect within seconds: **"Warning: details don't match"**. B4-4561 is a real NAFDAC number, but NAFDAC registers it to *Flu-Cof Tablets* by *Vixa Pharmaceutical*, not a syrup. It also says what the genuine Ibucap should carry (B4-6718). It also says what the genuine product should carry: the real Ibucap Cold & Flu Syrup is registered as B4-6718. The reply links the exact Greenbook record, says what the genuine product looks like, and gives the NAFDAC report line (0800-162-3322).
+3. Expect within seconds: **"Warning: details don't match"**. B4-4561 is a real NAFDAC number, but NAFDAC registers it to *Flu-Cof Tablets* by *Vixa Pharmaceutical*, not a syrup. It also says what the genuine product should carry: the real Ibucap Cold & Flu Syrup is registered as B4-6718. The reply links the exact Greenbook record, says what the genuine product looks like, and gives the NAFDAC report line (0800-162-3322).
 
 Measured on 19 Dec 2026 in a clean incognito ASI:One session: a match replies in about **1.1 seconds**; this mismatch takes about **2.2 seconds** because it adds one lookup for the genuine number. The reply ends "Checked live on NAFDAC's Greenbook in … s - status: completed".
 
 To see a genuine match, send: `B4-4561 Flu-Cof Tablets by Vixa Pharmaceutical`
 
+To check several packs at once (v5), send: `B4-4561 Flu-Cof Tablets, B4-4561 Ibucap Cold & Flu Syrup, A9-0000 Panadol`. It returns a short table in about 3 seconds.
+
 ## 2. Why someone hires it (1 minute)
 
 Counterfeiters print a **real** NAFDAC number copied from a different, legitimate product, so a number-only lookup says "registered" and the fake passes. NAFDAC itself warned about this in Public Alert No. 023/2026 (counterfeit Proguanil carrying NRN 04-6433, which belongs to Feroglobin B12).
 
-General chat cannot do this job: it has no live access to NAFDAC's register. Authentick calls that registry on every message and returns a result anyone can verify by clicking the Greenbook link. It is hired by a patient or caregiver about to take a medicine, and by a pharmacy or patent-medicine shop checking stock before selling it.
+A general assistant answers from whatever it finds or remembers, and can guess: on 19 Dec 2026, ASI:One's general assistant, given the 3-pack message above, invented a rule ("A9 is a rare veterinary series") that is not in NAFDAC's register. Authentick never guesses. It calls that registry on every message and returns a result anyone can verify by clicking the Greenbook link. It is hired by a patient or caregiver about to take a medicine, and by a pharmacy or patent-medicine shop checking stock before selling it.
 
 **Compared honestly with general AI:** we asked ChatGPT and Gemini the same question. Both found the right records, so Authentick's edge is not access. It is a specialist that gives the same rule-based answer every time in about 1 to 2 seconds, with no account, photos that never leave the phone, an official link in every answer, and an endpoint other apps and agents can rely on. Full comparison in the README ("How it's different"). ChatGPT also named the real Ibucap number, so Authentick now does that too.
 
 ## 3. Real execution you can check (2 minutes)
 
 - **Live registry call:** `greenbook.py` queries `greenbook.nafdac.gov.ng` on each message (one HTTP call, no API key, no login).
-- **Fixed rules decide the verdict, not an LLM:** `checker.py` compares name, company, strength and form with the official record. Five outcomes: match, mismatch, not in the online Greenbook, number only, need details.
+- **Fixed rules decide the verdict, not an LLM:** `checker.py` compares name, company, strength and form with the official record. Outcomes: match, mismatch, check the spelling (a partial or look-alike name never gets a green match, v6), not in the online Greenbook, number only, medicines only (cosmetics and food, v5), need details.
 - **Camera scan (web):** snap up to 3 sides of a pack; the text is read on the phone (photo never uploaded), then confirmed against NAFDAC's register. Tested on real packs: Avrocid (A4-4711, front + back) filled in number, name and company automatically and matched; Caliscon (A4-0499) read correctly and is honestly reported as not in the online Greenbook.
 - **Same rules everywhere:** the web page calls the same code through `/api/check`, e.g. https://worker-production-4f78a131.up.railway.app/api/check?q=B4-4561%20Ibucap%20Cold%20%26%20Flu%20Syrup
-- **Tests:** `python test_nafdac.py` (22 tests on real saved Greenbook rows), `python test_web_api.py`, and the organisers' `python test_smoke.py`.
+- **Tests:** `python test_nafdac.py` (41 tests on real saved Greenbook rows, run before every push), `python test_web_api.py`, and the organisers' `python test_smoke.py`.
 
 ## 4. Feedback we acted on
 
@@ -46,6 +48,8 @@ General chat cannot do this job: it has no live access to NAFDAC's register. Aut
 | @duc-34 | ASI:One sign-up wall blocked testing | Same web checker, linked from the README (v3) |
 | @jikala | Typing pack details is hard; footer too technical | 3-photo camera scan, plain-words footer (v4) |
 | @swiftbotlabs | "B4 4561" with a space wasn't found | Accepts "B4 4561" and "B44561" (v4) |
+| Outside code review (OpenAI) | A close or partial name could still give a green result | Look-alike names get "Check the spelling on the pack", never a match (v6) |
+
 
 Real packs found two more bugs, both fixed in v4: a pack that names both maker and brand owner (Avrocid: "SKG-Pharma Ltd. For: Avro Pharma Ltd.") no longer triggers a false fake warning, and "not found" no longer says "do not use" because NAFDAC's online Greenbook doesn't list every registered product.
 
