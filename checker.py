@@ -13,6 +13,7 @@ from pathlib import Path
 GREEN = "MATCH"            # every detail on the pack agrees with the register
 RED_CLONE = "MISMATCH"     # the number is real but belongs to a different product or company
 RED_MISSING = "NOT_FOUND"  # no record for this number
+UNSURE = "CHECK"           # the name is close to the register's but not the same: check the spelling
 
 
 def norm_number(n):
@@ -42,6 +43,27 @@ def similar(a, b):
     return SequenceMatcher(None, a, b).ratio() >= 0.8
 
 
+def _brand(s):
+    """The first word of a name, letters and digits only: 'Flu-Cof Tablets' -> 'flucof'."""
+    words = (s or "").lower().split()
+    return re.sub(r"[^a-z0-9]", "", words[0]) if words else ""
+
+
+def name_match(pack_name, product):
+    """'yes', 'near' or 'no'. A partial or look-alike name ('Flu' for 'Flu-Cof', 'Panadot' for 'Panadol')
+    is 'near', never a clean match: look-alike names are a common counterfeit trick."""
+    a, b = norm_text(pack_name), norm_text(product)
+    if not a or not b:
+        return "no"
+    same_brand = _brand(pack_name) == _brand(product)
+    close = a in b or b in a or SequenceMatcher(None, a, b).ratio() >= 0.8
+    if same_brand and close:
+        return "yes"
+    if close or SequenceMatcher(None, _brand(pack_name), _brand(product)).ratio() >= 0.8:
+        return "near"
+    return "no"
+
+
 def load_register(path=Path(__file__).with_name("sample_register.json")):
     data = json.loads(Path(path).read_text())
     return {norm_number(r["nafdac_number"]): r for r in data["records"]}
@@ -49,7 +71,7 @@ def load_register(path=Path(__file__).with_name("sample_register.json")):
 
 def _compare(pack, rec):
     problems = []
-    if not similar(pack.get("name"), rec["product"]):
+    if name_match(pack.get("name"), rec["product"]) == "no":
         problems.append(f"Name: pack says '{pack.get('name')}', NAFDAC says '{rec['product']}'.")
     if pack.get("manufacturer") and not similar(pack["manufacturer"], rec["manufacturer"]):
         problems.append(f"Company: pack says '{pack['manufacturer']}', NAFDAC says '{rec['manufacturer']}'.")
@@ -94,7 +116,8 @@ def check(pack, register, today=None):
                 "warnings": [], "record": None, "checked": []}
     # One number can cover several pack sizes: the pack passes if it matches any of them.
     results = [(rec, _compare(pack, rec)) for rec in records]
-    rec, problems = min(results, key=lambda x: len(x[1]))
+    rec, problems = min(results, key=lambda x: (len(x[1]), name_match(pack.get("name"), x[0]["product"]) != "yes"))
+    near = name_match(pack.get("name"), rec["product"]) == "near"
     warnings = _notes(rec, today)
     # A pack often names both the factory ("Manufactured by") and the brand owner NAFDAC registers ("For: ...").
     # When the product name matches, a company difference alone is a caution, not a sign of a copied number.
@@ -104,5 +127,6 @@ def check(pack, register, today=None):
                     "registered holder. Packs often name both the maker and the brand owner: check the pack also "
                     f"mentions {rec['manufacturer']}."] + warnings
         problems = []
-    return {"verdict": RED_CLONE if problems else GREEN, "problems": problems,
+    verdict = RED_CLONE if problems else (UNSURE if near else GREEN)
+    return {"verdict": verdict, "problems": problems,
             "warnings": warnings, "record": rec, "checked": checked_fields(pack)}

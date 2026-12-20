@@ -127,6 +127,23 @@ class NafdacTaskTest(unittest.TestCase):
         self.assertIn("**B4-6718**,", line)
         self.assertNotIn("(Ibucap)", line)
 
+class LookAlikeNameTest(unittest.TestCase):
+    def test_partial_name_is_not_a_clean_match(self):
+        self.assertEqual(answer("B4-4561 Flu", ROWS)[0], "Check the spelling on the pack")
+
+    def test_look_alike_spelling_is_not_a_clean_match(self):
+        title, body, _ = answer("B4-4561 Flu-Coff Tablets", ROWS)
+        self.assertEqual(title, "Check the spelling on the pack")
+        self.assertIn("look-alike", body)
+
+    def test_brand_only_still_matches(self):
+        self.assertEqual(answer("B4-4561 Flu-Cof", ROWS)[0], "Matches NAFDAC's record")
+        self.assertEqual(answer("B4-6718 Ibucap", ROWS)[0], "Matches NAFDAC's record")
+
+    def test_different_product_still_warns(self):
+        self.assertEqual(answer("B4-4561 Ibucap Cold & Flu Syrup", ROWS)[0], "Warning: details don't match")
+
+
 class BatchTest(unittest.TestCase):
     def test_several_packs_in_one_message(self):
         title, body, _ = answer("B4-4561 Flu-Cof tablet\nB4-4561 Ibucap Cold & Flu Syrup\nA9-0000 Panadol", ROWS)

@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from checker import GREEN, RED_CLONE, check, norm_number
+from checker import GREEN, RED_CLONE, UNSURE, check, norm_number
 from greenbook import search, to_record
 from nafdac_task import answer, is_non_drug, parse, real_registrations
 
@@ -55,7 +55,7 @@ def check_json(q: str) -> dict:
         result = {**result, "checked": [], "problems": []}
     else:
         result = check(pack, records)
-        verdict = {GREEN: "MATCH", RED_CLONE: "MISMATCH"}.get(result["verdict"], "NOT_FOUND")
+        verdict = {GREEN: "MATCH", RED_CLONE: "MISMATCH", UNSURE: "CHECK"}.get(result["verdict"], "NOT_FOUND")
         if verdict == "MISMATCH" and any(p.startswith("Name:") for p in result["problems"]):
             # Second live call, only on a name mismatch: what the pack's product is really registered as.
             try:
@@ -66,7 +66,7 @@ def check_json(q: str) -> dict:
     title, text, actions = answer(q, rows, name_rows=name_rows)
 
     return {
-        "verdict": verdict,              # MATCH | MISMATCH | NOT_FOUND | NUMBER_ONLY | NEED_DETAILS | NON_DRUG
+        "verdict": verdict,              # MATCH | MISMATCH | NOT_FOUND | NUMBER_ONLY | NEED_DETAILS | NON_DRUG | CHECK
         "title": title,
         "message": text,                 # same Markdown the ASI:One agent sends
         "actions": actions,

@@ -89,6 +89,15 @@ A full criterion-by-criterion table is in [docs/judges.md](docs/judges.md).
 | @jikala | Typing pack details is hard; footer too technical | Camera and gallery scan, plain-words footer (v4) |
 | @swiftbotlabs | "B4 4561" with a space wasn't found | Accepts "B4 4561" and "B44561" (v4) |
 
+**v6 (20 Dec 2026): never a green result for a look-alike name**
+
+- A partial or look-alike name ("Flu" for "Flu-Cof", "Panadot" for "Panadol") now gets a yellow "Check the spelling on the pack" result instead of a match. Look-alike names are a common counterfeit trick, and one misleading green result is the worst failure a medicine checker can have. Prompted by an outside code review of this repo.
+
+**v5 (19 Dec 2026): check several packs at once, and an honest reply for non-medicines**
+
+- Pharmacies can send up to 5 packs in one ASI:One message and get a short table back.
+- Cosmetics and food get "Authentick checks medicines for now; cosmetics and food are next" instead of a confusing "not found".
+
 **v4 (19 Dec 2026): scan the pack, and say what the genuine pack should carry**
 - Scan up to 3 sides of a pack with the camera or pick photos from the gallery. The text is read on the phone (tesseract.js served from our own domain), so photos are never uploaded and no paid service is needed. Each side adds what it shows (front: the name; the "NAFDAC Reg. No." side: the number and company).
 - Scanned values are confirmed against NAFDAC's register: if the registered name or company is printed anywhere on the pack, NAFDAC's spelling is used. A fake with a copied number won't have the real product's name on its pack, so this can't hide a fake. Every value is shown for the user to confirm.

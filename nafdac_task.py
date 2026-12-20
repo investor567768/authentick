@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import time
 
-from checker import GREEN, RED_CLONE, RED_MISSING, check
+from checker import GREEN, RED_CLONE, RED_MISSING, UNSURE, check
 from greenbook import lookup, search, to_record
 
 NUMBER = re.compile(r"\b([A-Za-z]{0,2}\d{1,2})\s*-\s*(\d{3,6})\b")
@@ -189,7 +189,7 @@ def real_line(found, number):
 
 MAX_BATCH = 5
 SHORT = {"Matches NAFDAC's record": "✅ Matches", "Warning: details don't match": "⚠️ Doesn't match",
-         "Not in NAFDAC's online Greenbook": "❔ Not in online Greenbook", "Compare your pack": "ℹ️ Number registered",
+         "Not in NAFDAC's online Greenbook": "❔ Not in online Greenbook", "Compare your pack": "ℹ️ Number registered", "Check the spelling on the pack": "🔍 Check the spelling",
          NON_DRUG_TITLE: "Medicines only"}
 
 
@@ -265,6 +265,17 @@ def answer(text, rows=None, name_rows=None):
                 + SAFETY + "\n\n" + describe(r["record"]) + ask,
                 ["Tick off each check above against the pack in your hand.",
                  "If anything looks different, show it to a pharmacist. " + REPORT])
+    if r["verdict"] == UNSURE:
+        rec = r["record"]
+        return ("Check the spelling on the pack",
+                f"The pack name **{pack['name']}** is close to, but not the same as, the product NAFDAC registers as "
+                f"**{pack['nafdac_number']}**: **{rec['product']}**.\n\n"
+                "- If you typed it, check the spelling against the pack and send it again.\n"
+                "- If the pack itself is spelled differently, treat it as a warning: look-alike names are a common "
+                "counterfeit trick. Show it to a licensed pharmacist before you use it.\n\n"
+                + _status(r["warnings"]) + describe(rec),
+                ["Compare the name letter by letter with the pack in your hand.",
+                 "If the pack is spelled differently, show it to a pharmacist. " + REPORT])
     if r["verdict"] == RED_CLONE:
         name_problem = any(p.startswith("Name:") for p in r["problems"])
         # Live search when running for real (rows is None, or the web API asks with name_rows=LIVE);
