@@ -204,8 +204,10 @@ def split_packs(text):
 
 def batch_answer(parts, rows=None):
     lines = ["| # | Pack | Result |", "|---|---|---|"]
-    for i, part in enumerate(parts[:MAX_BATCH], 1):
-        title, _, _ = answer(part, rows, name_rows=[])
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=MAX_BATCH) as pool:   # all packs looked up at the same time
+        titles = list(pool.map(lambda part: answer(part, rows, name_rows=[])[0], parts[:MAX_BATCH]))
+    for i, (part, title) in enumerate(zip(parts[:MAX_BATCH], titles), 1):
         lines.append(f"| {i} | {part.replace('|', '/')} | {SHORT.get(title, title)} |")
     more = (f"\n\nI checked the first {MAX_BATCH}. Send the rest in another message." if len(parts) > MAX_BATCH else "")
     return (f"Checked {min(len(parts), MAX_BATCH)} packs",
