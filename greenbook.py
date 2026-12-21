@@ -5,8 +5,6 @@ Uses the same JSON the Greenbook's own search table loads.
 import html
 import json
 import re
-import threading
-import time
 import urllib.parse
 import urllib.request
 
@@ -57,23 +55,9 @@ def to_record(row):
     }
 
 
-CACHE_SECONDS = 3600   # remember an answer for an hour: repeat checks are instant, data stays fresh
-_cache, _cache_lock = {}, threading.Lock()
-
-
 def search(term, length=25, timeout=15):
-    """Search the live Greenbook. Successful answers are remembered for an hour; failures never are."""
-    key = (str(term).strip().lower(), length)
-    with _cache_lock:
-        hit = _cache.get(key)
-        if hit and time.time() - hit[0] < CACHE_SECONDS:
-            return hit[1]
-    data = _fetch(term, length, timeout)
-    with _cache_lock:
-        if len(_cache) > 500:
-            _cache.clear()
-        _cache[key] = (time.time(), data)
-    return data
+    """Search NAFDAC's live Greenbook. Every check asks NAFDAC fresh: nothing is saved between checks."""
+    return _fetch(term, length, timeout)
 
 
 def _fetch(term, length, timeout):

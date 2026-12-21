@@ -144,28 +144,17 @@ class LookAlikeNameTest(unittest.TestCase):
         self.assertEqual(answer("B4-4561 Ibucap Cold & Flu Syrup", ROWS)[0], "Warning: details don't match")
 
 
-class CacheTest(unittest.TestCase):
-    def test_repeat_search_uses_cache_and_failures_are_not_cached(self):
+class LiveEveryTimeTest(unittest.TestCase):
+    def test_every_search_asks_nafdac_fresh(self):
         import greenbook
         calls = []
         real = greenbook._fetch
-        def fake(term, length, timeout):
-            calls.append(term)
-            if term == "boom":
-                raise OSError("NAFDAC down")
-            return [{"NAFDAC": "B4-4561"}]
-        greenbook._fetch = fake
+        greenbook._fetch = lambda term, length, timeout: calls.append(term) or []
         try:
-            greenbook._cache.clear()
-            greenbook.search("B4-4561"); greenbook.search("b4-4561 ")
-            self.assertEqual(calls, ["B4-4561"])
-            for _ in range(2):
-                with self.assertRaises(OSError):
-                    greenbook.search("boom")
-            self.assertEqual(calls.count("boom"), 2)
+            greenbook.search("B4-4561"); greenbook.search("B4-4561")
+            self.assertEqual(calls, ["B4-4561", "B4-4561"])
         finally:
             greenbook._fetch = real
-            greenbook._cache.clear()
 
 
 class BatchTest(unittest.TestCase):
